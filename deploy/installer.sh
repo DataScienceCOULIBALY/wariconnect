@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
 # Installation de Wariconnect sur un VPS Ubuntu 22.04 / 24.04 (à lancer en root).
 # Usage : sudo bash deploy/installer.sh ton-domaine.com
+#     ou : sudo bash deploy/installer.sh           (sans domaine : test avec l'IP du serveur, sans HTTPS)
+# Le script ne touche pas aux autres sites du serveur (pare-feu et site Nginx par défaut inchangés).
 set -euo pipefail
 
-DOMAINE="${1:?Donne ton domaine : sudo bash deploy/installer.sh ton-domaine.com}"
+DOMAINE="${1:-}"
+PORT="${PORT:-8000}"
+if ss -ltn | grep -q ":$PORT "; then
+  echo "Le port $PORT est déjà utilisé sur ce serveur. Relance avec : PORT=8010 sudo -E bash $0 $DOMAINE"
+  exit 1
+fi
+if [ -z "$DOMAINE" ]; then
+  DOMAINE=$(curl -4 -s https://api.ipify.org || hostname -I | awk '{print $1}')
+  SANS_DOMAINE=1
+  echo ">>> Pas de domaine : installation sur l'IP $DOMAINE (HTTP seulement)."
+fi
 APP=/srv/wariconnect
 REPO=https://github.com/DataScienceCOULIBALY/wariconnect.git
 
 apt-get update
-apt-get install -y python3 python3-venv python3-pip git nginx postgresql certbot python3-certbot-nginx ufw
+apt-get install -y python3 python3-venv python3-pip git nginx postgresql certbot python3-certbot-nginx curl
 
 # Utilisateur système dédié
 id wariconnect >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin wariconnect
@@ -35,7 +47,8 @@ fi
 
 if [ ! -f "$APP/.env" ]; then
   cp "$APP/.env.example" "$APP/.env"
-  sed -i "s|^SITE_URL=.*|SITE_URL=https://$DOMAINE|" "$APP/.env"
+  if [ "${SANS_DOMAINE:-0}" = 1 ]; then SCHEMA=http; else SCHEMA=https; fi
+  sed -i "s|^SITE_URL=.*|SITE_URL=$SCHEMA://$DOMAINE|" "$APP/.env"
   if [ "${NEW_DB:-0}" = 1 ]; then
     sed -i "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://wariconnect:$DB_PASS@localhost/wariconnect|" "$APP/.env"
   fi
@@ -49,19 +62,30 @@ chown -R wariconnect:www-data "$APP"
 chmod 750 "$APP"
 
 # Service + Nginx
-cp "$APP/deploy/wariconnect.service" /etc/systemd/system/wariconnect.service
-sed "s/ton-domaine.com/$DOMAINE/g" "$APP/deploy/nginx-wariconnect.conf" > /etc/nginx/sites-available/wariconnect
+sed "s/127.0.0.1:8000/127.0.0.1:$PORT/" "$APP/deploy/wariconnect.service" > /etc/systemd/system/wariconnect.service
+if [ "${SANS_DOMAINE:-0}" = 1 ]; then
+  sed -e "s/server_name ton-domaine.com www.ton-domaine.com;/server_name $DOMAINE;/" \
+      -e "s/127.0.0.1:8000/127.0.0.1:$PORT/" \
+      "$APP/deploy/nginx-wariconnect.conf" > /etc/nginx/sites-available/wariconnect
+else
+  sed -e "s/ton-domaine.com/$DOMAINE/g" -e "s/127.0.0.1:8000/127.0.0.1:$PORT/" \
+      "$APP/deploy/nginx-wariconnect.conf" > /etc/nginx/sites-available/wariconnect
+fi
 ln -sf /etc/nginx/sites-available/wariconnect /etc/nginx/sites-enabled/wariconnect
-rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl daemon-reload
 systemctl enable --now wariconnect
 systemctl reload nginx
 
-# Pare-feu
-ufw allow OpenSSH
-ufw allow 'Nginx Full'
-ufw --force enable
+# Pare-feu : si ufw est actif, on ouvre seulement HTTP/HTTPS (rien d'autre n'est modifié)
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+  ufw allow 'Nginx Full'
+fi
 
-echo ">>> Quand le DNS de $DOMAINE pointe vers ce serveur, lance :"
-echo "    certbot --nginx -d $DOMAINE -d www.$DOMAINE"
+if [ "${SANS_DOMAINE:-0}" = 1 ]; then
+  echo ">>> Site de test : http://$DOMAINE  (si le site par défaut du serveur s'affiche, vois deploy/README.md)"
+  echo ">>> Quand tu auras un domaine : sudo bash $APP/deploy/installer.sh ton-domaine.com puis certbot."
+else
+  echo ">>> Quand le DNS de $DOMAINE pointe vers ce serveur, lance :"
+  echo "    certbot --nginx -d $DOMAINE -d www.$DOMAINE"
+fi

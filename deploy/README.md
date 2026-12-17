@@ -13,6 +13,10 @@ sudo bash /srv/wariconnect/deploy/installer.sh ton-domaine.com
 ```
 Le script installe Python, Postgres, Nginx, crée la base, génère les clés secrètes dans `/srv/wariconnect/.env` et démarre le service.
 
+**Pas encore de domaine ?** Lance `sudo bash /srv/wariconnect/deploy/installer.sh` sans argument : le site sera sur `http://IP_DU_VPS` (sans HTTPS). Relance avec le domaine plus tard.
+
+**Serveur partagé (VPS d'un ami) :** le script n'active pas le pare-feu, ne supprime pas les autres sites Nginx et vérifie que le port 8000 est libre (sinon `PORT=8010 sudo -E bash ...`). Si un autre site répond déjà sur l'IP, il faudra un domaine pour séparer les deux.
+
 ## 3. Compléter le .env
 ```bash
 nano /srv/wariconnect/.env      # ADMIN_PASSWORD, CLOUDINARY_URL, WHATSAPP_NUMBER
