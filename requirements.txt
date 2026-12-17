@@ -6,3 +6,5 @@ werkzeug>=3.0
 gunicorn>=21.2
 cloudinary>=1.36
 pywebpush>=2.0
+cryptography>=42
+psycopg[binary]>=3.1

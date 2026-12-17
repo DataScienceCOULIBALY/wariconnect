@@ -7,6 +7,7 @@ import hashlib
 import urllib.parse
 from functools import wraps
 from datetime import datetime, timedelta
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify, flash, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
@@ -23,8 +24,19 @@ except ImportError:
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(32))
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql://')
+# Derrière Nginx sur le VPS : on fait confiance à UN proxy pour l'IP et le HTTPS
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+if not os.environ.get('SECRET_KEY'):
+    print('ATTENTION : SECRET_KEY absente, les sessions admin sauteront à chaque redémarrage.')
+_db_url = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql://', 1)
+try:
+    import psycopg2  # noqa: F401  pilote par défaut
+except ImportError:
+    # Pas de psycopg2 (ex. Python récent sous Windows) : on passe sur psycopg v3
+    if _db_url.startswith('postgresql://'):
+        _db_url = _db_url.replace('postgresql://', 'postgresql+psycopg://', 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SESSION_COOKIE_SECURE']   = True
 app.config['SESSION_COOKIE_HTTPONLY'] = True
@@ -36,21 +48,25 @@ if CLOUDINARY_URL:
     cloudinary.config(cloudinary_url=CLOUDINARY_URL)
 
 WHATSAPP_NUMBER  = os.environ.get('WHATSAPP_NUMBER', '22670000000')
-ADMIN_PASSWORD   = os.environ.get('ADMIN_PASSWORD', 'admin123')
+ADMIN_PASSWORD   = os.environ.get('ADMIN_PASSWORD', '')   # vide = connexion admin désactivée
 PUB_TEXTE        = os.environ.get('PUB_TEXTE', '')
 PUB_LIEN         = os.environ.get('PUB_LIEN', '')
 PUB_IMAGE        = os.environ.get('PUB_IMAGE', '')
 
 # ── Notifications Push (VAPID) ───────────────────────────────────────
-VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  'BGp_wwcePpaMx_7yeLZeq6hwRxPofThFDxCqtQgUu3ifzWsImit-BBR59vvry8pl6-2j0pcXM43PjKktPEQfrCs')
-VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', 'LS0tLS1CRUdJTiBFQyBQUklWQVRFIEtFWS0tLS0tCk1IY0NBUUVFSUFPWWZ1YzYrR0JKa0FtVER4elBleVF6Q2h4bzBEaXlLajh4aDJmOXhzY1BvQW9HQ0NxR1NNNDkKQXdFSG9VUURRZ0FFYW4vREJ4NCtsb3pIL3ZKNHRsNnJxSEJIRStoOU9FVVBFS3ExQ0JTN2VKL05hd2lhSzM0RQpGSG4yKyt2THltWHI3YVBTbHhjempjK01xUzA4UkIrc0t3PT0KLS0tLS1FTkQgRUMgUFJJVkFURSBLRVktLS0tLQo')
+VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  '')
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
 VAPID_EMAIL       = os.environ.get('VAPID_EMAIL',       'mailto:admin@nongafo.com')
+PUSH_ACTIVE       = PUSH_AVAILABLE and bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
 
-# ── Orange Money API (activer en ajoutant ces variables dans Vercel) ──
+# Adresse publique du site (ex. https://nongafo.com) : sert pour l'URL de retour des paiements
+SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
+
+# ── Orange Money API (activer en ajoutant ces variables dans le .env du VPS) ──
 OM_CLIENT_ID      = os.environ.get('OM_CLIENT_ID', '')
 OM_CLIENT_SECRET  = os.environ.get('OM_CLIENT_SECRET', '')
 OM_WEBHOOK_SECRET = os.environ.get('OM_WEBHOOK_SECRET', '')
-OM_CALLBACK_URL   = os.environ.get('OM_CALLBACK_URL', 'https://nongafo.vercel.app/paiement/webhook')
+OM_CALLBACK_URL   = os.environ.get('OM_CALLBACK_URL', f'{SITE_URL}/paiement/webhook' if SITE_URL else '')
 OM_ACTIVE         = bool(OM_CLIENT_ID and OM_CLIENT_SECRET)
 
 db = SQLAlchemy(app)
@@ -229,6 +245,8 @@ def incrementer_vue(pk):
 # ── Routes Notifications Push ────────────────────────────
 
 def send_push(sub, titre, corps):
+    if not PUSH_ACTIVE:
+        raise RuntimeError('Notifications push non configurées (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)')
     pem = base64.urlsafe_b64decode(VAPID_PRIVATE_KEY + '==').decode()
     webpush(
         subscription_info={'endpoint': sub.endpoint,
@@ -262,8 +280,8 @@ def push_unsubscribe():
 @app.route('/admin/push/envoyer', methods=['POST'])
 @admin_required
 def admin_push_envoyer():
-    if not PUSH_AVAILABLE:
-        flash('info|pywebpush non disponible')
+    if not PUSH_ACTIVE:
+        flash('info|Notifications push non configurées (pywebpush ou clés VAPID manquantes)')
         return redirect(url_for('admin_dashboard'))
     titre = request.form.get('titre', 'Nongafo').strip() or 'Nongafo'
     corps = request.form.get('corps', '').strip()
@@ -337,11 +355,14 @@ def paiement_statut(token):
 
 @app.route('/paiement/webhook', methods=['POST'])
 def paiement_webhook():
-    if OM_WEBHOOK_SECRET:
-        sig      = request.headers.get('X-Orange-Signature', '')
-        expected = hmac.new(OM_WEBHOOK_SECRET.encode(), request.data, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, expected):
-            abort(403)
+    # Sans secret configuré, on refuse tout : sinon n'importe qui pourrait
+    # « confirmer » un paiement en appelant cette URL.
+    if not OM_WEBHOOK_SECRET:
+        abort(403)
+    sig      = request.headers.get('X-Orange-Signature', '')
+    expected = hmac.new(OM_WEBHOOK_SECRET.encode(), request.data, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        abort(403)
 
     data     = request.get_json(silent=True) or {}
     order_id = (data.get('order_id') or data.get('orderId')
@@ -368,7 +389,8 @@ def paiement_webhook():
 
 
 def get_client_ip():
-    return (request.headers.get('X-Forwarded-For', '') or request.remote_addr or '').split(',')[0].strip()
+    # ProxyFix a déjà remplacé remote_addr par l'IP réelle transmise par Nginx
+    return request.remote_addr or ''
 
 def is_rate_limited(ip, max_attempts=5, window_minutes=15):
     cutoff = datetime.utcnow() - timedelta(minutes=window_minutes)
@@ -390,7 +412,8 @@ def admin_login():
         ip = get_client_ip()
         if is_rate_limited(ip):
             return render_template('admin/login.html', erreur=True, bloque=True)
-        if request.form.get('password') == ADMIN_PASSWORD:
+        pwd = request.form.get('password') or ''
+        if ADMIN_PASSWORD and hmac.compare_digest(pwd.encode(), ADMIN_PASSWORD.encode()):
             session.clear()
             session['admin']    = True
             session.permanent   = True
@@ -495,6 +518,8 @@ def admin_toggle(pk):
 
 def migrate_db():
     with app.app_context():
+        # Base neuve sur le VPS : crée les tables manquantes (ne touche pas aux existantes)
+        db.create_all()
         with db.engine.connect() as conn:
             try:
                 conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS whatsapp_perso VARCHAR(30)'))
@@ -546,4 +571,4 @@ def migrate_db():
 migrate_db()
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get('DEBUG', 'False').lower() == 'true')
