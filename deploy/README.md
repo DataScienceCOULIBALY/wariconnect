@@ -44,4 +44,10 @@ journalctl -u wariconnect -f
 ## À savoir
 - Les anciennes clés push étaient visibles dans le code : de nouvelles clés sont générées, les abonnés devront réactiver la cloche.
 - Sans `ADMIN_PASSWORD` dans le .env, la connexion admin est désactivée.
-- Sans `OM_WEBHOOK_SECRET`, la confirmation de paiement est refusée.
+- Sans `SASPAY_WEBHOOK_SECRET`, les notifications de paiement sont refusées (le site vérifie quand même le statut auprès de SasPay).
+
+## Activer Orange Money / Moov (SasPay)
+1. Dans https://app.saspay.me, récupère ta clé secrète (`sk_test_...` pour tester, `sk_live_...` en réel).
+2. Crée un webhook vers `https://ton-domaine.com/paiement/webhook` avec les événements `transaction.success`, `transaction.failed`, `transaction.cancelled`, et copie son *signing secret*.
+3. Dans `/srv/wariconnect/.env` : `SASPAY_SECRET_KEY=...` et `SASPAY_WEBHOOK_SECRET=...`, puis `systemctl restart wariconnect`.
+4. Côté client : Orange demande un code OTP (il compose le code USSD affiché), Moov envoie une demande de confirmation sur le téléphone.

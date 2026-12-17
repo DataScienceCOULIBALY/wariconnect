@@ -785,7 +785,19 @@ header {
 
       <!-- MODE API : saisie numéro + spinner (s'affiche quand OM_ACTIVE=true) -->
       <div id="zoneAPI" style="display:none">
-        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,.35);margin-bottom:10px;">Ton numéro Orange Money</div>
+        <div id="zoneSaisie">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button type="button" id="optOrange" onclick="choisirReseau('orange_bf')" class="pm-badge pm-orange" style="flex:1;border:2px solid var(--or);cursor:pointer;">🟠 Orange Money</button>
+          <button type="button" id="optMoov" onclick="choisirReseau('moov_bf')" class="pm-badge pm-moov" style="flex:1;border:2px solid transparent;cursor:pointer;opacity:.6;">🔵 Moov Money</button>
+        </div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,.35);margin-bottom:10px;" id="labelNumero">Ton numéro Orange Money</div>
+        <div id="zoneOTP" style="margin-bottom:12px;">
+          <div style="font-size:.82rem;color:rgba(255,255,255,.7);line-height:1.5;margin-bottom:8px;">
+            ① Compose <a id="lienOTP" href="#" style="color:var(--or);font-weight:700;"></a> pour recevoir ton code de paiement Orange.<br>② Saisis ton numéro et le code ci-dessous.
+          </div>
+          <input id="inputOTP" type="tel" inputmode="numeric" placeholder="Code OTP reçu par SMS"
+            style="width:100%;box-sizing:border-box;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;">
+        </div>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
           <input id="inputNumero" type="tel" placeholder="ex: 70000000"
             style="flex:1;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;">
@@ -793,6 +805,8 @@ header {
             style="padding:13px 18px;background:var(--or);border:none;border-radius:12px;color:#0D0D0D;font-weight:800;font-size:.9rem;cursor:pointer;white-space:nowrap;font-family:'DM Sans',sans-serif;">
             Payer
           </button>
+        </div>
+        <div id="msgErreurPaiement" style="display:none;color:var(--rouge);font-size:.82rem;margin:-6px 0 12px;"></div>
         </div>
         <!-- Spinner attente -->
         <div id="zoneAttente" style="display:none;text-align:center;padding:16px 0;">
@@ -1141,6 +1155,7 @@ function showModal(p) {
   const omActive = {{ 'true' if om_active else 'false' }};
   document.getElementById('zoneAPI').style.display  = omActive ? 'block' : 'none';
   document.getElementById('zoneUSSD').style.display = omActive ? 'none'  : 'block';
+  if (omActive) resetZoneAPI();
 
   const descEl = document.getElementById('modalDesc');
   if (p.desc) { descEl.textContent = p.desc; descEl.style.display = 'block'; }
@@ -1180,6 +1195,28 @@ function fermerModal() {
 // ── Paiement API (Orange Money) ───────────────────────────
 let pollInterval = null;
 let currentProfil = null;
+let reseauChoisi = 'orange_bf';
+const OM_OTP_USSD = {{ om_otp_ussd|tojson }};
+
+function majLienOTP() {
+  const p = currentProfil;
+  const code = OM_OTP_USSD.replace('{montant}', (p && p.prix_raw) || '');
+  const lien = document.getElementById('lienOTP');
+  lien.textContent = code;
+  lien.href = 'tel:' + code.replace(/#/g, '%23');
+}
+
+function choisirReseau(r) {
+  reseauChoisi = r;
+  const orange = r === 'orange_bf';
+  document.getElementById('optOrange').style.opacity     = orange ? '1' : '.6';
+  document.getElementById('optOrange').style.borderColor = orange ? 'var(--or)' : 'transparent';
+  document.getElementById('optMoov').style.opacity       = orange ? '.6' : '1';
+  document.getElementById('optMoov').style.borderColor   = orange ? 'transparent' : 'var(--or)';
+  document.getElementById('zoneOTP').style.display = orange ? 'block' : 'none';
+  document.getElementById('labelNumero').textContent = orange ? 'Ton numéro Orange Money' : 'Ton numéro Moov Money';
+  majLienOTP();
+}
 
 function stopPoll() {
   if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
@@ -1190,8 +1227,10 @@ function resetZoneAPI() {
   document.getElementById('zoneContact').style.display = 'none';
   document.getElementById('zoneEchec').style.display   = 'none';
   document.getElementById('inputNumero').value = '';
-  document.getElementById('inputNumero').style.display = '';
-  document.getElementById('btnPayerAPI').style.display = '';
+  document.getElementById('inputOTP').value = '';
+  document.getElementById('msgErreurPaiement').style.display = 'none';
+  document.getElementById('zoneSaisie').style.display = '';
+  choisirReseau(reseauChoisi);
   stopPoll();
 }
 
@@ -1201,19 +1240,31 @@ async function lancerPaiementAPI() {
     document.getElementById('inputNumero').style.borderColor = 'var(--rouge)';
     return;
   }
+  const otp = document.getElementById('inputOTP').value.trim();
+  if (reseauChoisi === 'orange_bf' && otp.length < 4) {
+    document.getElementById('inputOTP').style.borderColor = 'var(--rouge)';
+    return;
+  }
   const p = currentProfil;
-  document.getElementById('inputNumero').style.display = 'none';
-  document.getElementById('btnPayerAPI').style.display = 'none';
+  const errEl = document.getElementById('msgErreurPaiement');
+  errEl.style.display = 'none';
+  document.getElementById('zoneSaisie').style.display = 'none';
   document.getElementById('zoneAttente').style.display = 'block';
 
   try {
     const res  = await fetch('/paiement/initier', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({profil_id: p.id, numero}),
+      body: JSON.stringify({profil_id: p.id, numero, reseau: reseauChoisi, otp}),
     });
     const data = await res.json();
-    if (data.error) { afficherEchecPaiement(); return; }
+    if (data.error) {
+      document.getElementById('zoneAttente').style.display = 'none';
+      document.getElementById('zoneSaisie').style.display = '';
+      errEl.textContent = data.error;
+      errEl.style.display = 'block';
+      return;
+    }
 
     const token = data.token;
     pollInterval = setInterval(async () => {

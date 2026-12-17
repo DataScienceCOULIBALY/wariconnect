@@ -59,15 +59,14 @@ VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
 VAPID_EMAIL       = os.environ.get('VAPID_EMAIL',       'mailto:admin@nongafo.com')
 PUSH_ACTIVE       = PUSH_AVAILABLE and bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
 
-# Adresse publique du site (ex. https://nongafo.com) : sert pour l'URL de retour des paiements
+# Adresse publique du site (ex. https://nongafo.com)
 SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
 
-# ── Orange Money API (activer en ajoutant ces variables dans le .env du VPS) ──
-OM_CLIENT_ID      = os.environ.get('OM_CLIENT_ID', '')
-OM_CLIENT_SECRET  = os.environ.get('OM_CLIENT_SECRET', '')
-OM_WEBHOOK_SECRET = os.environ.get('OM_WEBHOOK_SECRET', '')
-OM_CALLBACK_URL   = os.environ.get('OM_CALLBACK_URL', f'{SITE_URL}/paiement/webhook' if SITE_URL else '')
-OM_ACTIVE         = bool(OM_CLIENT_ID and OM_CLIENT_SECRET)
+# ── Paiement Orange Money / Moov via SasPay (variables dans le .env du VPS) ──
+import saspay
+OM_ACTIVE = saspay.ACTIF
+# Code USSD que le client compose pour obtenir son OTP Orange (montant inséré à la place de {montant})
+OM_OTP_USSD = os.environ.get('OM_OTP_USSD', '*144*4*6*{montant}#')
 
 db = SQLAlchemy(app)
 
@@ -211,6 +210,7 @@ def accueil():
                            whatsapp_number=WHATSAPP_NUMBER,
                            pub=pub,
                            om_active=OM_ACTIVE,
+                           om_otp_ussd=OM_OTP_USSD,
                            vapid_public_key=VAPID_PUBLIC_KEY)
 
 @app.route('/produit/<int:pk>')
@@ -306,28 +306,69 @@ def admin_push_envoyer():
 
 # ── Routes Paiement Orange Money ─────────────────────────
 
+def _appliquer_statut(paiement, statut, montant=None):
+    """Met à jour le paiement selon le statut SasPay. Renvoie True si modifié."""
+    statut = (statut or '').upper()
+    if paiement.statut != 'en_attente':
+        return False
+    if statut in saspay.STATUTS_OK:
+        # Sécurité : le montant payé doit couvrir le prix
+        if montant is not None:
+            try:
+                if float(montant) < paiement.montant:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        paiement.statut      = 'confirme'
+        paiement.confirme_le = datetime.utcnow()
+        return True
+    if statut in saspay.STATUTS_ECHEC:
+        paiement.statut = 'echec'
+        return True
+    return False
+
+
 @app.route('/paiement/initier', methods=['POST'])
 def paiement_initier():
+    if not OM_ACTIVE:
+        return jsonify({'error': 'Paiement en ligne non disponible'}), 503
     data      = request.get_json(silent=True) or {}
     profil_id = data.get('profil_id')
-    numero    = (data.get('numero') or '').strip().replace(' ', '')
-    if not profil_id or not numero:
-        return jsonify({'error': 'Données manquantes'}), 400
+    numero    = ''.join(c for c in str(data.get('numero') or '') if c.isdigit() or c == '+')
+    reseau    = data.get('reseau') or 'orange_bf'
+    otp       = ''.join(c for c in str(data.get('otp') or '') if c.isdigit())
+    if not profil_id or len(numero.lstrip('+')) < 8:
+        return jsonify({'error': 'Numéro invalide'}), 400
+    if reseau not in saspay.RESEAUX:
+        return jsonify({'error': 'Opérateur inconnu'}), 400
+    if reseau in saspay.RESEAUX_OTP and len(otp) < 4:
+        return jsonify({'error': 'Code OTP Orange manquant'}), 400
 
     profil = Produit.query.filter_by(id=profil_id, actif=True).first()
     if not profil:
         return jsonify({'error': 'Profil introuvable'}), 404
 
     token    = secrets.token_urlsafe(32)
-    paiement = Paiement(profil_id=profil_id, numero=numero,
+    paiement = Paiement(profil_id=profil.id, numero=numero,
                         montant=profil.prix, token=token)
     db.session.add(paiement)
     db.session.commit()
 
-    if OM_ACTIVE:
-        pass
+    try:
+        res = saspay.creer_paiement(profil.prix, numero, reseau, reference=token,
+                                    description=f'Nongafo - acces profil {profil.id}',
+                                    otp=otp or None)
+    except Exception as e:
+        paiement.statut = 'echec'
+        db.session.commit()
+        app.logger.warning('SasPay initier: %s', e)
+        msg = str(e) if isinstance(e, saspay.SasPayErreur) else 'Service de paiement indisponible'
+        return jsonify({'error': msg}), 502
 
-    return jsonify({'token': token, 'statut': 'en_attente', 'om_active': False})
+    paiement.om_ref = str(res.get('id') or '')
+    _appliquer_statut(paiement, res.get('status'))
+    db.session.commit()
+    return jsonify({'token': token, 'statut': paiement.statut, 'om_active': True})
 
 
 @app.route('/paiement/statut/<token>')
@@ -338,6 +379,16 @@ def paiement_statut(token):
 
     if (datetime.utcnow() - paiement.cree_le).total_seconds() > 86400:
         return jsonify({'statut': 'expire'})
+
+    # Filet de sécurité si le webhook tarde : on interroge SasPay directement
+    if paiement.statut == 'en_attente' and paiement.om_ref and OM_ACTIVE:
+        try:
+            res = saspay.verifier_paiement(paiement.om_ref)
+            montant = res.get('requested_amount') or res.get('amount')
+            if _appliquer_statut(paiement, res.get('status'), montant):
+                db.session.commit()
+        except Exception as e:
+            app.logger.info('SasPay verify: %s', e)
 
     result = {'statut': paiement.statut}
     if paiement.statut == 'confirme':
@@ -355,36 +406,32 @@ def paiement_statut(token):
 
 @app.route('/paiement/webhook', methods=['POST'])
 def paiement_webhook():
-    # Sans secret configuré, on refuse tout : sinon n'importe qui pourrait
-    # « confirmer » un paiement en appelant cette URL.
-    if not OM_WEBHOOK_SECRET:
-        abort(403)
-    sig      = request.headers.get('X-Orange-Signature', '')
-    expected = hmac.new(OM_WEBHOOK_SECRET.encode(), request.data, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(sig, expected):
+    # Signature SasPay obligatoire : sans elle, n'importe qui pourrait « confirmer » un paiement
+    corps = request.get_data()
+    if not saspay.signature_valide(corps,
+                                   request.headers.get('X-Webhook-Signature', ''),
+                                   request.headers.get('X-Webhook-Timestamp', '')):
         abort(403)
 
-    data     = request.get_json(silent=True) or {}
-    order_id = (data.get('order_id') or data.get('orderId')
-                or request.args.get('token', ''))
-    statut   = (data.get('status') or data.get('txnstatus') or '').upper()
-    om_ref   = data.get('txnid') or data.get('transactionId') or ''
+    evt   = request.get_json(silent=True) or {}
+    event = evt.get('event', '')
+    data  = evt.get('data') or {}
+    if event == 'webhook.test':
+        return jsonify({'ok': True})
+    if not event.startswith('transaction.'):
+        return jsonify({'ok': True, 'ignore': event})
 
-    if not order_id:
-        return jsonify({'error': 'order_id manquant'}), 400
-
-    paiement = Paiement.query.filter_by(token=order_id).first()
+    pay_id   = str(data.get('id') or '')
+    paiement = Paiement.query.filter_by(om_ref=pay_id).first() if pay_id else None
     if not paiement:
-        return jsonify({'error': 'Paiement non trouvé'}), 404
+        # On répond 200 pour que SasPay ne relance pas indéfiniment
+        return jsonify({'ok': True, 'inconnu': pay_id})
 
-    if statut in ('SUCCESS', 'SUCCESSFULL', 'SUCCESSFUL', '200'):
-        paiement.statut     = 'confirme'
-        paiement.om_ref     = om_ref
-        paiement.confirme_le = datetime.utcnow()
-    elif statut in ('FAILED', 'CANCELLED', 'EXPIRED'):
-        paiement.statut = 'echec'
-
-    db.session.commit()
+    statut = {'transaction.success': 'SUCCESS',
+              'transaction.failed': 'FAILED',
+              'transaction.cancelled': 'CANCELLED'}.get(event, data.get('status'))
+    if _appliquer_statut(paiement, statut, data.get('amount')):
+        db.session.commit()
     return jsonify({'ok': True})
 
 
