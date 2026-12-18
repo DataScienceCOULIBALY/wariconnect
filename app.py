@@ -7,6 +7,7 @@ import hashlib
 import urllib.parse
 from functools import wraps
 from datetime import datetime, timedelta
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify, flash, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
@@ -23,8 +24,19 @@ except ImportError:
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(32))
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql://')
+# Derrière Nginx sur le VPS : on fait confiance à UN proxy pour l'IP et le HTTPS
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+if not os.environ.get('SECRET_KEY'):
+    print('ATTENTION : SECRET_KEY absente, les sessions admin sauteront à chaque redémarrage.')
+_db_url = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql://', 1)
+try:
+    import psycopg2  # noqa: F401  pilote par défaut
+except ImportError:
+    # Pas de psycopg2 (ex. Python récent sous Windows) : on passe sur psycopg v3
+    if _db_url.startswith('postgresql://'):
+        _db_url = _db_url.replace('postgresql://', 'postgresql+psycopg://', 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SESSION_COOKIE_SECURE']   = True
 app.config['SESSION_COOKIE_HTTPONLY'] = True
@@ -36,22 +48,25 @@ if CLOUDINARY_URL:
     cloudinary.config(cloudinary_url=CLOUDINARY_URL)
 
 WHATSAPP_NUMBER  = os.environ.get('WHATSAPP_NUMBER', '22670000000')
-ADMIN_PASSWORD   = os.environ.get('ADMIN_PASSWORD', 'admin123')
+ADMIN_PASSWORD   = os.environ.get('ADMIN_PASSWORD', '')   # vide = connexion admin désactivée
 PUB_TEXTE        = os.environ.get('PUB_TEXTE', '')
 PUB_LIEN         = os.environ.get('PUB_LIEN', '')
 PUB_IMAGE        = os.environ.get('PUB_IMAGE', '')
 
 # ── Notifications Push (VAPID) ───────────────────────────────────────
-VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  'BGp_wwcePpaMx_7yeLZeq6hwRxPofThFDxCqtQgUu3ifzWsImit-BBR59vvry8pl6-2j0pcXM43PjKktPEQfrCs')
-VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', 'LS0tLS1CRUdJTiBFQyBQUklWQVRFIEtFWS0tLS0tCk1IY0NBUUVFSUFPWWZ1YzYrR0JKa0FtVER4elBleVF6Q2h4bzBEaXlLajh4aDJmOXhzY1BvQW9HQ0NxR1NNNDkKQXdFSG9VUURRZ0FFYW4vREJ4NCtsb3pIL3ZKNHRsNnJxSEJIRStoOU9FVVBFS3ExQ0JTN2VKL05hd2lhSzM0RQpGSG4yKyt2THltWHI3YVBTbHhjempjK01xUzA4UkIrc0t3PT0KLS0tLS1FTkQgRUMgUFJJVkFURSBLRVktLS0tLQo')
+VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  '')
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
 VAPID_EMAIL       = os.environ.get('VAPID_EMAIL',       'mailto:admin@nongafo.com')
+PUSH_ACTIVE       = PUSH_AVAILABLE and bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
 
-# ── Orange Money API (activer en ajoutant ces variables dans Vercel) ──
-OM_CLIENT_ID      = os.environ.get('OM_CLIENT_ID', '')
-OM_CLIENT_SECRET  = os.environ.get('OM_CLIENT_SECRET', '')
-OM_WEBHOOK_SECRET = os.environ.get('OM_WEBHOOK_SECRET', '')
-OM_CALLBACK_URL   = os.environ.get('OM_CALLBACK_URL', 'https://nongafo.vercel.app/paiement/webhook')
-OM_ACTIVE         = bool(OM_CLIENT_ID and OM_CLIENT_SECRET)
+# Adresse publique du site (ex. https://nongafo.com)
+SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
+
+# ── Paiement Orange Money / Moov via SasPay (variables dans le .env du VPS) ──
+import saspay
+OM_ACTIVE = saspay.ACTIF
+# Code USSD que le client compose pour obtenir son OTP Orange (montant inséré à la place de {montant})
+OM_OTP_USSD = os.environ.get('OM_OTP_USSD', '*144*4*6*{montant}#')
 
 db = SQLAlchemy(app)
 
@@ -195,6 +210,7 @@ def accueil():
                            whatsapp_number=WHATSAPP_NUMBER,
                            pub=pub,
                            om_active=OM_ACTIVE,
+                           om_otp_ussd=OM_OTP_USSD,
                            vapid_public_key=VAPID_PUBLIC_KEY)
 
 @app.route('/produit/<int:pk>')
@@ -229,6 +245,8 @@ def incrementer_vue(pk):
 # ── Routes Notifications Push ────────────────────────────
 
 def send_push(sub, titre, corps):
+    if not PUSH_ACTIVE:
+        raise RuntimeError('Notifications push non configurées (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)')
     pem = base64.urlsafe_b64decode(VAPID_PRIVATE_KEY + '==').decode()
     webpush(
         subscription_info={'endpoint': sub.endpoint,
@@ -262,8 +280,8 @@ def push_unsubscribe():
 @app.route('/admin/push/envoyer', methods=['POST'])
 @admin_required
 def admin_push_envoyer():
-    if not PUSH_AVAILABLE:
-        flash('info|pywebpush non disponible')
+    if not PUSH_ACTIVE:
+        flash('info|Notifications push non configurées (pywebpush ou clés VAPID manquantes)')
         return redirect(url_for('admin_dashboard'))
     titre = request.form.get('titre', 'Nongafo').strip() or 'Nongafo'
     corps = request.form.get('corps', '').strip()
@@ -288,28 +306,69 @@ def admin_push_envoyer():
 
 # ── Routes Paiement Orange Money ─────────────────────────
 
+def _appliquer_statut(paiement, statut, montant=None):
+    """Met à jour le paiement selon le statut SasPay. Renvoie True si modifié."""
+    statut = (statut or '').upper()
+    if paiement.statut != 'en_attente':
+        return False
+    if statut in saspay.STATUTS_OK:
+        # Sécurité : le montant payé doit couvrir le prix
+        if montant is not None:
+            try:
+                if float(montant) < paiement.montant:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        paiement.statut      = 'confirme'
+        paiement.confirme_le = datetime.utcnow()
+        return True
+    if statut in saspay.STATUTS_ECHEC:
+        paiement.statut = 'echec'
+        return True
+    return False
+
+
 @app.route('/paiement/initier', methods=['POST'])
 def paiement_initier():
+    if not OM_ACTIVE:
+        return jsonify({'error': 'Paiement en ligne non disponible'}), 503
     data      = request.get_json(silent=True) or {}
     profil_id = data.get('profil_id')
-    numero    = (data.get('numero') or '').strip().replace(' ', '')
-    if not profil_id or not numero:
-        return jsonify({'error': 'Données manquantes'}), 400
+    numero    = ''.join(c for c in str(data.get('numero') or '') if c.isdigit() or c == '+')
+    reseau    = data.get('reseau') or 'orange_bf'
+    otp       = ''.join(c for c in str(data.get('otp') or '') if c.isdigit())
+    if not profil_id or len(numero.lstrip('+')) < 8:
+        return jsonify({'error': 'Numéro invalide'}), 400
+    if reseau not in saspay.RESEAUX:
+        return jsonify({'error': 'Opérateur inconnu'}), 400
+    if reseau in saspay.RESEAUX_OTP and len(otp) < 4:
+        return jsonify({'error': 'Code OTP Orange manquant'}), 400
 
     profil = Produit.query.filter_by(id=profil_id, actif=True).first()
     if not profil:
         return jsonify({'error': 'Profil introuvable'}), 404
 
     token    = secrets.token_urlsafe(32)
-    paiement = Paiement(profil_id=profil_id, numero=numero,
+    paiement = Paiement(profil_id=profil.id, numero=numero,
                         montant=profil.prix, token=token)
     db.session.add(paiement)
     db.session.commit()
 
-    if OM_ACTIVE:
-        pass
+    try:
+        res = saspay.creer_paiement(profil.prix, numero, reseau, reference=token,
+                                    description=f'Nongafo - acces profil {profil.id}',
+                                    otp=otp or None)
+    except Exception as e:
+        paiement.statut = 'echec'
+        db.session.commit()
+        app.logger.warning('SasPay initier: %s', e)
+        msg = str(e) if isinstance(e, saspay.SasPayErreur) else 'Service de paiement indisponible'
+        return jsonify({'error': msg}), 502
 
-    return jsonify({'token': token, 'statut': 'en_attente', 'om_active': False})
+    paiement.om_ref = str(res.get('id') or '')
+    _appliquer_statut(paiement, res.get('status'))
+    db.session.commit()
+    return jsonify({'token': token, 'statut': paiement.statut, 'om_active': True})
 
 
 @app.route('/paiement/statut/<token>')
@@ -320,6 +379,16 @@ def paiement_statut(token):
 
     if (datetime.utcnow() - paiement.cree_le).total_seconds() > 86400:
         return jsonify({'statut': 'expire'})
+
+    # Filet de sécurité si le webhook tarde : on interroge SasPay directement
+    if paiement.statut == 'en_attente' and paiement.om_ref and OM_ACTIVE:
+        try:
+            res = saspay.verifier_paiement(paiement.om_ref)
+            montant = res.get('requested_amount') or res.get('amount')
+            if _appliquer_statut(paiement, res.get('status'), montant):
+                db.session.commit()
+        except Exception as e:
+            app.logger.info('SasPay verify: %s', e)
 
     result = {'statut': paiement.statut}
     if paiement.statut == 'confirme':
@@ -337,38 +406,38 @@ def paiement_statut(token):
 
 @app.route('/paiement/webhook', methods=['POST'])
 def paiement_webhook():
-    if OM_WEBHOOK_SECRET:
-        sig      = request.headers.get('X-Orange-Signature', '')
-        expected = hmac.new(OM_WEBHOOK_SECRET.encode(), request.data, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, expected):
-            abort(403)
+    # Signature SasPay obligatoire : sans elle, n'importe qui pourrait « confirmer » un paiement
+    corps = request.get_data()
+    if not saspay.signature_valide(corps,
+                                   request.headers.get('X-Webhook-Signature', ''),
+                                   request.headers.get('X-Webhook-Timestamp', '')):
+        abort(403)
 
-    data     = request.get_json(silent=True) or {}
-    order_id = (data.get('order_id') or data.get('orderId')
-                or request.args.get('token', ''))
-    statut   = (data.get('status') or data.get('txnstatus') or '').upper()
-    om_ref   = data.get('txnid') or data.get('transactionId') or ''
+    evt   = request.get_json(silent=True) or {}
+    event = evt.get('event', '')
+    data  = evt.get('data') or {}
+    if event == 'webhook.test':
+        return jsonify({'ok': True})
+    if not event.startswith('transaction.'):
+        return jsonify({'ok': True, 'ignore': event})
 
-    if not order_id:
-        return jsonify({'error': 'order_id manquant'}), 400
-
-    paiement = Paiement.query.filter_by(token=order_id).first()
+    pay_id   = str(data.get('id') or '')
+    paiement = Paiement.query.filter_by(om_ref=pay_id).first() if pay_id else None
     if not paiement:
-        return jsonify({'error': 'Paiement non trouvé'}), 404
+        # On répond 200 pour que SasPay ne relance pas indéfiniment
+        return jsonify({'ok': True, 'inconnu': pay_id})
 
-    if statut in ('SUCCESS', 'SUCCESSFULL', 'SUCCESSFUL', '200'):
-        paiement.statut     = 'confirme'
-        paiement.om_ref     = om_ref
-        paiement.confirme_le = datetime.utcnow()
-    elif statut in ('FAILED', 'CANCELLED', 'EXPIRED'):
-        paiement.statut = 'echec'
-
-    db.session.commit()
+    statut = {'transaction.success': 'SUCCESS',
+              'transaction.failed': 'FAILED',
+              'transaction.cancelled': 'CANCELLED'}.get(event, data.get('status'))
+    if _appliquer_statut(paiement, statut, data.get('amount')):
+        db.session.commit()
     return jsonify({'ok': True})
 
 
 def get_client_ip():
-    return (request.headers.get('X-Forwarded-For', '') or request.remote_addr or '').split(',')[0].strip()
+    # ProxyFix a déjà remplacé remote_addr par l'IP réelle transmise par Nginx
+    return request.remote_addr or ''
 
 def is_rate_limited(ip, max_attempts=5, window_minutes=15):
     cutoff = datetime.utcnow() - timedelta(minutes=window_minutes)
@@ -390,7 +459,8 @@ def admin_login():
         ip = get_client_ip()
         if is_rate_limited(ip):
             return render_template('admin/login.html', erreur=True, bloque=True)
-        if request.form.get('password') == ADMIN_PASSWORD:
+        pwd = request.form.get('password') or ''
+        if ADMIN_PASSWORD and hmac.compare_digest(pwd.encode(), ADMIN_PASSWORD.encode()):
             session.clear()
             session['admin']    = True
             session.permanent   = True
@@ -495,6 +565,8 @@ def admin_toggle(pk):
 
 def migrate_db():
     with app.app_context():
+        # Base neuve sur le VPS : crée les tables manquantes (ne touche pas aux existantes)
+        db.create_all()
         with db.engine.connect() as conn:
             try:
                 conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS whatsapp_perso VARCHAR(30)'))
@@ -546,4 +618,4 @@ def migrate_db():
 migrate_db()
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get('DEBUG', 'False').lower() == 'true')
