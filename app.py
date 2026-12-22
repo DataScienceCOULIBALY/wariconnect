@@ -8,7 +8,7 @@ import urllib.parse
 from functools import wraps
 from datetime import datetime, timedelta
 from werkzeug.middleware.proxy_fix import ProxyFix
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, flash, abort, Response
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
 from werkzeug.security import check_password_hash
@@ -65,11 +65,22 @@ SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
 # ── Paiement Orange Money / Moov via SasPay (variables dans le .env du VPS) ──
 import saspay
 import lieux
+import floutage
 OM_ACTIVE = saspay.ACTIF
 # Code USSD que le client compose pour obtenir son OTP Orange (montant inséré à la place de {montant})
 OM_OTP_USSD = os.environ.get('OM_OTP_USSD', '*144*4*6*{montant}#')
 
 db = SQLAlchemy(app)
+
+# Affiché sur chaque profil avec photo, et avant le paiement
+app.jinja_env.globals['MENTION_PHOTO'] = "Photo d'illustration : ce n'est pas la vraie photo de la personne."
+
+# Ce que cherche la personne (facultatif sur chaque profil)
+RELATIONS = {
+    'serieuse': '💍 Relation sérieuse',
+    'soir':     "🌙 Plan d'un soir",
+    'bavarder': '💬 Juste bavarder',
+}
 
 # ── Modèles ─────────────────────────────────────────────
 class Produit(db.Model):
@@ -87,6 +98,7 @@ class Produit(db.Model):
     vues          = db.Column(db.Integer, default=0)
     cree_le       = db.Column(db.DateTime, default=datetime.utcnow)
     whatsapp_perso= db.Column(db.String(30), nullable=True)
+    relation      = db.Column(db.String(20), nullable=True)   # clé de RELATIONS, vide = non précisé
 
     def prix_formate(self):
         return f"{self.prix:,} FCFA".replace(",", " ")
@@ -106,6 +118,11 @@ class Produit(db.Model):
         if self.photos:
             return [p.strip() for p in self.photos.split('|') if p.strip()]
         return []
+
+    def photos_floutees(self):
+        """Adresses des photos pour les visiteurs : ne contiennent jamais l'adresse de la photo nette."""
+        return [url_for('photo_profil', pk=self.id, n=i, v=floutage.version(u))
+                for i, u in enumerate(self.liste_photos())]
 
     def est_nouveau(self):
         if self.cree_le:
@@ -192,9 +209,13 @@ def accueil():
     recherche   = request.args.get('q', '').strip()
     ville       = lieux.cle_ville(request.args.get('ville', ''))
     quartier    = lieux.cle(request.args.get('quartier', '')) if ville else ''
+    relation    = request.args.get('relation', '')
+    relation    = relation if relation in RELATIONS else ''
     query = Produit.query.filter_by(actif=True)
     if type_filtre != 'tous':
         query = query.filter_by(type=type_filtre)
+    if relation:
+        query = query.filter_by(relation=relation)
     if recherche:
         query = query.filter(
             db.or_(
@@ -226,6 +247,8 @@ def accueil():
                            total_lieux=sum(n for _, _, n in lignes),
                            ville=ville,
                            quartier=quartier,
+                           relation=relation,
+                           relations=RELATIONS,
                            whatsapp_number=WHATSAPP_NUMBER,
                            pub=pub,
                            om_active=OM_ACTIVE,
@@ -252,6 +275,22 @@ def detail_produit(pk):
                            whatsapp_url=whatsapp_url,
                            whatsapp_number=WHATSAPP_NUMBER,
                            similaires=similaires)
+
+@app.route('/photo/<int:pk>/<int:n>')
+def photo_profil(pk, n):
+    produit = Produit.query.filter_by(id=pk, actif=True).first_or_404()
+    photos = produit.liste_photos()
+    if n >= len(photos):
+        abort(404)
+    try:
+        image = floutage.photo_floue(photos[n])
+    except Exception as e:
+        # Jamais de repli sur la photo nette
+        app.logger.warning('Floutage photo %s/%s : %s', pk, n, type(e).__name__)
+        abort(404)
+    rep = Response(image, mimetype='image/jpeg')
+    rep.headers['Cache-Control'] = 'public, max-age=86400, s-maxage=604800'
+    return rep
 
 @app.route('/vue/<int:pk>', methods=['POST'])
 def incrementer_vue(pk):
@@ -504,6 +543,10 @@ def admin_dashboard():
                            produits=produits, total=total,
                            actifs=actifs, total_vues=total_vues)
 
+def relation_formulaire():
+    r = request.form.get('relation', '')
+    return r if r in RELATIONS else None
+
 def lieux_formulaire():
     """Même liste de villes/quartiers que l'accueil, quartiers par ordre alphabétique."""
     lignes = (db.session.query(Produit.ville, Produit.quartier, db.func.count(Produit.id))
@@ -530,13 +573,14 @@ def admin_nouveau():
             ordre          = int(request.form.get('ordre', 0)),
             cree_le        = datetime.utcnow(),
             whatsapp_perso = request.form.get('whatsapp_perso', '') or None,
+            relation       = relation_formulaire(),
         )
         db.session.add(produit)
         db.session.commit()
         flash('success|Produit ajouté avec succès !')
         return redirect(url_for('admin_dashboard'))
     return render_template('admin/form.html', produit=None, titre='Nouveau produit',
-                           menu_lieux=lieux_formulaire(), ville_cle='', quartier_cle='')
+                           relations=RELATIONS, menu_lieux=lieux_formulaire(), ville_cle='', quartier_cle='')
 
 @app.route('/admin/produit/<int:pk>/modifier', methods=['GET', 'POST'])
 @admin_required
@@ -553,11 +597,12 @@ def admin_modifier(pk):
         produit.actif          = request.form.get('actif') == 'on'
         produit.ordre          = int(request.form.get('ordre', 0))
         produit.whatsapp_perso = request.form.get('whatsapp_perso', '') or None
+        produit.relation       = relation_formulaire()
         db.session.commit()
         flash('success|Produit modifié avec succès !')
         return redirect(url_for('admin_dashboard'))
     return render_template('admin/form.html', produit=produit, titre='Modifier le produit',
-                           menu_lieux=lieux_formulaire(),
+                           relations=RELATIONS, menu_lieux=lieux_formulaire(),
                            ville_cle=lieux.cle_ville(produit.ville), quartier_cle=lieux.cle(produit.quartier))
 
 @app.route('/admin/produit/<int:pk>/supprimer', methods=['POST'])
@@ -601,6 +646,11 @@ def migrate_db():
         with db.engine.connect() as conn:
             try:
                 conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS whatsapp_perso VARCHAR(30)'))
+                conn.commit()
+            except Exception:
+                pass
+            try:
+                conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS relation VARCHAR(20)'))
                 conn.commit()
             except Exception:
                 pass

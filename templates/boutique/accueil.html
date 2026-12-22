@@ -8,7 +8,7 @@
 <meta property="og:description" content="Swipe les profils et contacte directement via WhatsApp. 🇧🇫">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nongafo.vercel.app">
-{% set og_image = produits[0].photo_principale() if produits and produits[0].photo_principale() else '' %}
+{% set og_image = (request.url_root.rstrip('/') ~ produits[0].photos_floutees()[0]) if produits and produits[0].photos_floutees() else '' %}
 {% if og_image %}
 <meta property="og:image" content="{{ og_image }}">
 <meta name="twitter:card" content="summary_large_image">
@@ -682,6 +682,21 @@ header {
 .pub-num   { font-size: 1rem; font-weight: 700; color: var(--or); }
 .pub-cta   { padding: 12px 28px; background: var(--or); border-radius: 50px; color: var(--noir); font-weight: 700; font-size: 0.85rem; cursor: pointer; border: none; font-family: 'DM Sans',sans-serif; }
 
+.mention-photo { margin-top: 8px; font-size: 0.8rem; line-height: 1.35; color: rgba(255,255,255,0.85); }
+.mention-paiement { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); font-size: 0.88rem; text-align: center; }
+
+/* ACCROCHE + TYPE DE RELATION */
+.accroche { width: 100%; padding: 12px 16px 8px; text-align: center; }
+.accroche h1 { font-family: 'Playfair Display', serif; font-size: 1.45rem; font-weight: 900; line-height: 1.2; text-wrap: balance; }
+.accroche p { margin-top: 4px; font-size: 0.92rem; color: rgba(255,255,255,0.75); }
+.accroche button { background: none; border: none; padding: 4px 0; font: inherit; font-weight: 700; color: var(--or); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.choix { display: flex; gap: 8px; max-width: 100%; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; flex-shrink: 0; }
+.choix::-webkit-scrollbar { display: none; }
+.choix a { flex-shrink: 0; padding: 8px 14px; border: 1.5px solid rgba(255,255,255,0.25); border-radius: 50px; color: var(--texte); font-size: 0.88rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.choix a:hover { border-color: var(--or); }
+.choix a.active { background: var(--or); border-color: var(--or); color: var(--noir); }
+.card-relation { display: inline-block; margin-top: 4px; padding: 4px 12px; border-radius: 50px; background: rgba(0,0,0,0.55); font-size: 0.88rem; font-weight: 600; }
+
 /* LISTE VILLES / QUARTIERS */
 .lieux {
   position: fixed;
@@ -736,15 +751,14 @@ header {
   .main { left: 250px; }
 }
 @media (max-width: 899px) {
-  .main { padding-top: 100px; }
+  .accroche h1 { font-size: 1.2rem; }
+  .accroche p { font-size: 0.85rem; }
   .btn-lieux {
     display: flex;
     align-items: center;
     gap: 6px;
-    position: fixed;
-    top: 62px; left: 12px;
-    z-index: 90;
-    max-width: calc(100% - 24px);
+    flex-shrink: 0;
+    white-space: nowrap;
     padding: 8px 14px;
     background: rgba(232,160,32,0.12);
     border: 1.5px solid rgba(232,160,32,0.5);
@@ -767,6 +781,28 @@ header {
   .card-desc { font-size: 0.95rem; }
   .logo { font-size: 1.7rem; }
   .btn-action { width: 58px; height: 58px; font-size: 1.5rem; }
+  .btn-install { padding: 8px 10px; }
+  .btn-install span { display: none; }
+}
+
+/* Téléphone couché : boutons à droite, pas d'accroche, pour laisser la place à la photo */
+@media (max-height: 480px) and (orientation: landscape) {
+  .accroche, .card-desc { display: none; }
+  .main { padding-top: 62px; padding-right: 84px; }
+  .choix { padding-top: 0; }
+  .swipe-area { padding-bottom: 14px; }
+  .card-info { padding: 14px 18px; }
+  .card-name { font-size: 1.5rem; }
+  .actions {
+    position: fixed;
+    top: 56px; right: 0; bottom: 0;
+    width: 84px;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px;
+    border-top: none;
+  }
+  .btn-action { width: 56px; height: 56px; }
 }
 </style>
 </head>
@@ -780,33 +816,29 @@ header {
     {% if type_filtre != 'tous' %}{{ type_filtre | capitalize }}{% elif recherche %}Filtres{% else %}Filtres{% endif %}
     {% if type_filtre != 'tous' or recherche %}<span style="display:inline-block;width:7px;height:7px;background:var(--or);border-radius:50%;margin-left:2px;vertical-align:middle;"></span>{% endif %}
   </button>
-  <button class="btn-install" id="btnInstall" onclick="installerApp()">📲 Installer</button>
+  <button class="btn-install" id="btnInstall" onclick="installerApp()" aria-label="Installer">📲 <span>Installer</span></button>
   <button class="btn-bell" id="btnBell" onclick="togglePush()" title="Notifications" style="display:flex;align-items:center;background:rgba(232,160,32,0.12);border:1.5px solid rgba(232,160,32,0.4);border-radius:10px;padding:7px 10px;font-size:1.1rem;cursor:pointer;transition:background 0.2s;" aria-label="Activer notifications">🔔</button>
   </div>
 </header>
 
 {# Liens qui gardent le type, la recherche et le lieu choisis #}
-{% set f_type = type_filtre if type_filtre != 'tous' else None %}
-{% set f_q = recherche or None %}
-{% set f_ville = ville or None %}
-{% set f_quartier = quartier or None %}
+{% set filtres = dict(type=type_filtre if type_filtre != 'tous' else None, q=recherche or None,
+                      ville=ville or None, quartier=quartier or None, relation=relation or None) %}
 {% set lieu = namespace(nom='') %}
 {% for v in menu_lieux if v.cle == ville %}
   {% set lieu.nom = v.nom %}
   {% for q in v.quartiers if q.cle == quartier %}{% set lieu.nom = q.nom ~ ', ' ~ v.nom %}{% endfor %}
 {% endfor %}
 
-<button class="btn-lieux" onclick="ouvrirLieux()">📍 {{ lieu.nom or 'Choisir une ville' }} ▾</button>
-
 <nav class="lieux" id="lieux" aria-label="Villes et quartiers">
   <h3>Villes et quartiers <button class="lieux-close" onclick="fermerLieux()" aria-label="Fermer">✕</button></h3>
-  <a href="{{ url_for('accueil', type=f_type, q=f_q) }}" class="{% if not ville %}active{% endif %}">Toutes les villes <span class="nb">{{ total_lieux }}</span></a>
+  <a href="{{ url_for('accueil', **dict(filtres, ville=None, quartier=None)) }}" class="{% if not ville %}active{% endif %}">Toutes les villes <span class="nb">{{ total_lieux }}</span></a>
   {% for v in menu_lieux %}
   <details name="ville" {% if v.cle == ville or (not ville and loop.first) %}open{% endif %}>
     <summary><span><span class="fleche">›</span>{{ v.nom }}</span> <span class="nb">{{ v.total }}</span></summary>
-    <a href="{{ url_for('accueil', type=f_type, q=f_q, ville=v.nom) }}" class="{% if v.cle == ville and not quartier %}active{% endif %}">{% if v.quartiers %}Tous les quartiers{% else %}Voir les profils{% endif %} <span class="nb">{{ v.total }}</span></a>
+    <a href="{{ url_for('accueil', **dict(filtres, ville=v.nom, quartier=None)) }}" class="{% if v.cle == ville and not quartier %}active{% endif %}">{% if v.quartiers %}Tous les quartiers{% else %}Voir les profils{% endif %} <span class="nb">{{ v.total }}</span></a>
     {% for q in v.quartiers %}
-    <a href="{{ url_for('accueil', type=f_type, q=f_q, ville=v.nom, quartier=q.nom) }}" class="{% if v.cle == ville and q.cle == quartier %}active{% elif not q.total %}vide{% endif %}">{{ q.nom }} <span class="nb">{{ q.total }}</span></a>
+    <a href="{{ url_for('accueil', **dict(filtres, ville=v.nom, quartier=q.nom)) }}" class="{% if v.cle == ville and q.cle == quartier %}active{% elif not q.total %}vide{% endif %}">{{ q.nom }} <span class="nb">{{ q.total }}</span></a>
     {% endfor %}
   </details>
   {% endfor %}
@@ -814,13 +846,24 @@ header {
 <div class="lieux-fond" onclick="fermerLieux()"></div>
 
 <div class="main">
+  <div class="accroche">
+    <h1>Dure journée ? <span style="white-space:nowrap">Finis-la</span> en bonne compagnie.</h1>
+    {% if produits %}<p>Un profil te plaît ? <button onclick="swipeRight()">Clique sur ❤️ pour avoir son contact</button></p>{% endif %}
+  </div>
+  <div class="choix">
+    <button class="btn-lieux" onclick="ouvrirLieux()">📍 {{ lieu.nom or 'Choisir une ville' }} ▾</button>
+    <a href="{{ url_for('accueil', **dict(filtres, relation=None)) }}" class="{% if not relation %}active{% endif %}">Tout</a>
+    {% for k, nom in relations.items() %}
+    <a href="{{ url_for('accueil', **dict(filtres, relation=k)) }}" class="{% if relation == k %}active{% endif %}">{{ nom }}</a>
+    {% endfor %}
+  </div>
   <div class="swipe-area">
     <div class="card-stack" id="cardStack">
       {% if not produits %}
       <div class="empty-state">
         <div class="empty-emoji">🔍</div>
         <h2>Aucun profil</h2>
-        <p>{% if recherche %}Aucun résultat pour « {{ recherche }} »{% if lieu.nom %} à {{ lieu.nom }}{% endif %}.{% elif lieu.nom %}Pas encore de profil à {{ lieu.nom }}.{% else %}Aucun profil disponible pour le moment.{% endif %}</p>
+        <p>{% if relation %}Pas encore de profil « {{ relations[relation] }} »{% if lieu.nom %} à {{ lieu.nom }}{% endif %}.{% elif recherche %}Aucun résultat pour « {{ recherche }} »{% if lieu.nom %} à {{ lieu.nom }}{% endif %}.{% elif lieu.nom %}Pas encore de profil à {{ lieu.nom }}.{% else %}Aucun profil disponible pour le moment.{% endif %}</p>
         <a href="/" class="btn-reset">Voir tous les profils</a>
       </div>
       {% endif %}
@@ -861,17 +904,18 @@ header {
       {% endif %}
       {% if ville %}<input type="hidden" name="ville" value="{{ ville }}">{% endif %}
       {% if quartier %}<input type="hidden" name="quartier" value="{{ quartier }}">{% endif %}
+      {% if relation %}<input type="hidden" name="relation" value="{{ relation }}">{% endif %}
       <input type="text" name="q" placeholder="🔍 Nom, ville, quartier..." value="{{ recherche }}">
       <button type="submit">OK</button>
     </form>
     <div class="filter-chips">
-      <a href="{{ url_for('accueil', type=None, q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'tous' %}active{% endif %}">Tous</a>
-      <a href="{{ url_for('accueil', type='personne', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'personne' %}active{% endif %}">👤 Personnes</a>
-      <a href="{{ url_for('accueil', type='whatsapp', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'whatsapp' %}active{% endif %}">💬 WhatsApp</a>
-      <a href="{{ url_for('accueil', type='telegram', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'telegram' %}active{% endif %}">✈️ Telegram</a>
+      <a href="{{ url_for('accueil', **dict(filtres, type=None)) }}" class="filter-chip {% if type_filtre == 'tous' %}active{% endif %}">Tous</a>
+      <a href="{{ url_for('accueil', **dict(filtres, type='personne')) }}" class="filter-chip {% if type_filtre == 'personne' %}active{% endif %}">👤 Personnes</a>
+      <a href="{{ url_for('accueil', **dict(filtres, type='whatsapp')) }}" class="filter-chip {% if type_filtre == 'whatsapp' %}active{% endif %}">💬 WhatsApp</a>
+      <a href="{{ url_for('accueil', **dict(filtres, type='telegram')) }}" class="filter-chip {% if type_filtre == 'telegram' %}active{% endif %}">✈️ Telegram</a>
     </div>
     {% if recherche %}
-    <a href="{{ url_for('accueil', type=f_type, ville=f_ville, quartier=f_quartier) }}" class="filter-chip" style="display:block;text-align:center;margin-bottom:12px;">✕ Effacer la recherche</a>
+    <a href="{{ url_for('accueil', **dict(filtres, q=None)) }}" class="filter-chip" style="display:block;text-align:center;margin-bottom:12px;">✕ Effacer la recherche</a>
     {% endif %}
     <button class="filter-close" onclick="fermerFiltres()">Fermer</button>
   </div>
@@ -887,6 +931,7 @@ header {
       <div class="modal-name" id="modalNom"></div>
       <div class="modal-loc"  id="modalLoc"></div>
       <div class="modal-desc" id="modalDesc" style="display:none"></div>
+      <div class="mention-photo mention-paiement" id="modalMention">ℹ️ {{ MENTION_PHOTO }}</div>
       <div class="modal-price-box">
         <div class="modal-price-label">Frais d'accès</div>
         <div class="modal-price-val" id="modalPrix"></div>
@@ -909,7 +954,7 @@ header {
         </div>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
           <input id="inputNumero" type="tel" placeholder="ex: 70000000"
-            style="flex:1;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;">
+            style="flex:1;min-width:0;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;">
           <button onclick="lancerPaiementAPI()" id="btnPayerAPI"
             style="padding:13px 18px;background:var(--or);border:none;border-radius:12px;color:#0D0D0D;font-weight:800;font-size:.9rem;cursor:pointer;white-space:nowrap;font-family:'DM Sans',sans-serif;">
             Payer
@@ -965,6 +1010,7 @@ header {
 
 <script>
 const WA_DEFAULT = "{{ whatsapp_number }}";
+const MENTION_PHOTO = {{ MENTION_PHOTO|tojson }};
 
 // Profiles injected from server
 const profiles = [
@@ -976,10 +1022,11 @@ const profiles = [
     quartier: {{ (p.quartier or '')|tojson }},
     prix: {{ p.prix_formate()|tojson }},
     desc: {{ (p.description or '')|tojson }},
-    photos: {{ p.liste_photos()|tojson }},
+    photos: {{ p.photos_floutees()|tojson }},
     wa: {{ (p.whatsapp_perso or whatsapp_number)|tojson }},
     prix_raw: {{ p.prix or 0 }},
     type: {{ p.type|tojson }},
+    relation: {{ relations.get(p.relation, '')|tojson }},
     isNew: {{ p.est_nouveau()|tojson }},
   }{% if not loop.last %},{% endif %}
   {% endfor %}
@@ -1118,8 +1165,10 @@ function buildCard(p, depthClass) {
       <div class="card-info">
         <div class="card-name">${p.nom}</div>
         <div class="card-location">📍 ${p.quartier ? p.quartier + ', ' : ''}${p.ville}</div>
+        ${p.relation ? `<div class="card-relation">${p.relation}</div>` : ''}
         ${p.desc ? `<div class="card-desc">${p.desc}</div>` : ''}
         <div class="card-price">${p.prix}</div>
+        ${p.photos && p.photos.length ? `<div class="mention-photo">${MENTION_PHOTO}</div>` : ''}
       </div>`;
     card.innerHTML = inner;
   }
@@ -1271,6 +1320,7 @@ function showModal(p) {
   if (p.desc) { descEl.textContent = p.desc; descEl.style.display = 'block'; }
   else { descEl.style.display = 'none'; }
 
+  document.getElementById('modalMention').style.display = p.photos && p.photos.length ? '' : 'none';
   const imgZone = document.getElementById('modalImgZone');
   if (p.photos && p.photos.length > 0) {
     imgZone.innerHTML = `<img src="${p.photos[0]}" class="modal-img" alt="${p.nom}">`;
@@ -1454,6 +1504,9 @@ document.addEventListener('keydown', e => {
 });
 
 renderStack();
+
+// Sur téléphone, amène le type de relation choisi à l'écran
+{% if relation %}document.querySelector('.choix a.active').scrollIntoView({inline: 'center', block: 'nearest'});{% endif %}
 
 // ── DÉFILEMENT AUTOMATIQUE ─────────────────────────────────
 const AUTO_DELAY = 6000; // 6 secondes entre chaque carte

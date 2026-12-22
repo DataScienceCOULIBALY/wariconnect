@@ -98,7 +98,7 @@
 </header>
 
 <!-- GALERIE HERO -->
-{% set photos = produit.liste_photos() %}
+{% set photos = produit.photos_floutees() %}
 <div class="galerie-hero">
   {% if photos %}
     <img src="{{ photos[0] }}" alt="{{ produit.nom }}" id="heroImg">
@@ -139,6 +139,7 @@
 
     <div class="sidebar-detail">
       <div class="price-card">
+        {% if photos %}<p style="font-size:.88rem;line-height:1.45;color:rgba(255,255,255,.85);margin-bottom:16px;">ℹ️ {{ MENTION_PHOTO }}</p>{% endif %}
         <div class="price-label">Frais d'accès</div>
         <div class="price-val">{{ produit.prix_formate() }}</div>
         <div class="payment-title">Paiement accepté</div>
@@ -164,8 +165,8 @@
   <div class="similaires-grid">
     {% for s in similaires %}
     <a href="/produit/{{ s.id }}" class="sim-card">
-      {% if s.photo_principale() %}
-        <img src="{{ s.photo_principale() }}" alt="{{ s.nom }}" class="sim-img" loading="lazy">
+      {% if s.photos_floutees() %}
+        <img src="{{ s.photos_floutees()[0] }}" alt="{{ s.nom }}" class="sim-img" loading="lazy">
       {% else %}
         <div class="sim-placeholder">{{ s.emoji() }}</div>
       {% endif %}

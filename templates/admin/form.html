@@ -13,7 +13,7 @@
   .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.5);text-decoration:none;font-size:.88rem;transition:all .2s;}
   .sidebar a:hover,.sidebar a.active{background:rgba(232,160,32,.1);color:#E8A020;}
   .sidebar-bottom{margin-top:auto;}
-  .main{margin-left:220px;padding:32px;max-width:760px;}
+  .main{margin-left:220px;padding:32px;max-width:1000px;}
   .page-title{font-family:'Playfair Display',serif;font-size:1.8rem;margin-bottom:4px;}
   .page-sub{color:rgba(255,255,255,.35);font-size:.85rem;margin-bottom:28px;}
   .card{background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:28px;}
@@ -58,10 +58,8 @@
   @media(max-width:768px){
     .sidebar{transform:translateX(-100%);transition:transform .25s;}
     .sidebar.open{transform:translateX(0);}
-    .main{margin-left:0;padding:16px;}
+    .main{margin-left:0;padding:64px 16px 16px;}
     .row{grid-template-columns:1fr;}
-    .layout{flex-direction:column;}
-    .preview-panel{width:100%;}
   }
   .hamburger{display:none;position:fixed;top:14px;left:14px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.1rem;line-height:1;}
   @media(max-width:768px){.hamburger{display:block;}}
@@ -70,7 +68,6 @@
   /* Layout deux colonnes */
   .layout{display:flex;gap:24px;align-items:flex-start;}
   .form-col{flex:1;min-width:0;}
-  /* Aperçu carte */
   .preview-panel{width:320px;flex-shrink:0;position:sticky;top:24px;}
   .preview-title{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.3);margin-bottom:12px;}
   .card-preview{width:100%;aspect-ratio:320/480;border-radius:20px;overflow:hidden;position:relative;background:linear-gradient(135deg,#1a1a2e,#16213e);}
@@ -83,6 +80,11 @@
   .card-preview-info{position:absolute;bottom:0;left:0;right:0;padding:20px 16px 16px;}
   .card-preview-name{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;margin-bottom:4px;}
   .card-preview-loc{font-size:1.4rem;color:#E8A020;margin-bottom:6px;}
+  @media(max-width:1100px){.row{grid-template-columns:1fr;}}
+  @media(max-width:768px){
+    .layout{flex-direction:column;align-items:stretch;}
+    .preview-panel{position:static;width:100%;max-width:320px;margin:0 auto;}
+  }
   .card-preview-price{font-size:1rem;font-weight:600;color:#E8A020;}
 </style>
 </head>
@@ -248,6 +250,16 @@
             <option value="Konsa">
             <option value="Dogona">
           </datalist>
+        </div>
+
+        <div class="field full">
+          <label for="choixRelation">Cherche <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <select name="relation" id="choixRelation">
+            <option value="">Non précisé</option>
+            {% for k, nom in relations.items() %}
+            <option value="{{ k }}" {% if produit and produit.relation == k %}selected{% endif %}>{{ nom }}</option>
+            {% endfor %}
+          </select>
         </div>
 
         <div class="field full">
