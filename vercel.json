@@ -5,6 +5,10 @@
       "src": "app.py",
       "use": "@vercel/python",
       "config": { "maxLambdaSize": "15mb" }
+    },
+    {
+      "src": "static/apercu.jpg",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
