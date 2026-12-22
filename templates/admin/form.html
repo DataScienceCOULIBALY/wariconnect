@@ -162,9 +162,10 @@
         </div>
 
         <div class="field">
-          <label>Ville</label>
-          <input type="text" name="ville" placeholder="ex: Ouagadougou" list="villes-bf"
-                 value="{{ produit.ville if produit else '' }}" required autocomplete="off">
+          <label for="choixVille">Ville</label>
+          <select id="choixVille" required autocomplete="off"></select>
+          <input type="text" name="ville" id="champVille" placeholder="Écris le nom de la ville" list="villes-bf"
+                 value="{{ produit.ville if produit else '' }}" autocomplete="off" style="display:none;margin-top:8px;">
           <datalist id="villes-bf">
             <option value="Ouagadougou">
             <option value="Bobo-Dioulasso">
@@ -200,9 +201,10 @@
         </div>
 
         <div class="field">
-          <label>Quartier <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
-          <input type="text" name="quartier" placeholder="ex: Ouaga 2000" list="quartiers-bf"
-                 value="{{ produit.quartier if produit and produit.quartier else '' }}" autocomplete="off">
+          <label for="choixQuartier">Quartier <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <select id="choixQuartier" autocomplete="off"></select>
+          <input type="text" name="quartier" id="champQuartier" placeholder="Écris le nom du quartier" list="quartiers-bf"
+                 value="{{ produit.quartier if produit and produit.quartier else '' }}" autocomplete="off" style="display:none;margin-top:8px;">
           <datalist id="quartiers-bf">
             <!-- Ouagadougou -->
             <option value="Ouaga 2000">
@@ -342,6 +344,45 @@ function updatePreview() {
     img.style.display = 'none';
   }
 }
+
+// Ville puis quartier : même liste que la page d'accueil.
+// Les champs texte « ville » et « quartier » sont ceux qui sont envoyés ; les listes les remplissent.
+const LIEUX = {{ menu_lieux|tojson }};
+const AUTRE = '__autre__';
+const choixVille = document.getElementById('choixVille');
+const choixQuartier = document.getElementById('choixQuartier');
+const champVille = document.getElementById('champVille');
+const champQuartier = document.getElementById('champQuartier');
+
+function remplirChoix(select, premier, lieux, autre) {
+  select.replaceChildren(new Option(premier, ''), ...lieux.map(l => new Option(l.nom, l.cle)), new Option(autre, AUTRE));
+}
+function appliquerChoix(select, champ, lieux) {
+  const autre = select.value === AUTRE;
+  champ.style.display = autre ? '' : 'none';
+  champ.required = autre;
+  champ.value = autre ? '' : (lieux.find(l => l.cle === select.value)?.nom || '');
+}
+function quartiersDeLaVille() {
+  return LIEUX.find(v => v.cle === choixVille.value)?.quartiers || [];
+}
+function changerVille() {
+  appliquerChoix(choixVille, champVille, LIEUX);
+  remplirChoix(choixQuartier, choixVille.value ? 'Non précisé' : "Choisis d'abord la ville", quartiersDeLaVille(), '✏️ Autre quartier…');
+  choixQuartier.disabled = !choixVille.value;
+  changerQuartier();
+}
+function changerQuartier() {
+  appliquerChoix(choixQuartier, champQuartier, quartiersDeLaVille());
+  updatePreview();
+}
+remplirChoix(choixVille, 'Choisis une ville', LIEUX, '✏️ Autre ville…');
+choixVille.value = {{ ville_cle|tojson }};
+changerVille();
+choixQuartier.value = {{ quartier_cle|tojson }};
+changerQuartier();
+choixVille.addEventListener('change', () => { changerVille(); if (choixVille.value === AUTRE) champVille.focus(); });
+choixQuartier.addEventListener('change', () => { changerQuartier(); if (choixQuartier.value === AUTRE) champQuartier.focus(); });
 
 document.addEventListener('input', updatePreview);
 document.querySelector('[name=type]').addEventListener('change', updatePreview);

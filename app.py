@@ -64,6 +64,7 @@ SITE_URL = os.environ.get('SITE_URL', '').rstrip('/')
 
 # ── Paiement Orange Money / Moov via SasPay (variables dans le .env du VPS) ──
 import saspay
+import lieux
 OM_ACTIVE = saspay.ACTIF
 # Code USSD que le client compose pour obtenir son OTP Orange (montant inséré à la place de {montant})
 OM_OTP_USSD = os.environ.get('OM_OTP_USSD', '*144*4*6*{montant}#')
@@ -189,6 +190,8 @@ def admin_required(f):
 def accueil():
     type_filtre = request.args.get('type', 'tous')
     recherche   = request.args.get('q', '').strip()
+    ville       = lieux.cle_ville(request.args.get('ville', ''))
+    quartier    = lieux.cle(request.args.get('quartier', '')) if ville else ''
     query = Produit.query.filter_by(actif=True)
     if type_filtre != 'tous':
         query = query.filter_by(type=type_filtre)
@@ -201,12 +204,28 @@ def accueil():
                 Produit.description.ilike(f'%{recherche}%'),
             )
         )
+    # Liste villes/quartiers (comptée avant le filtre de lieu, pour garder tous les choix visibles)
+    lignes = (query.with_entities(Produit.ville, Produit.quartier, db.func.count(Produit.id))
+                   .group_by(Produit.ville, Produit.quartier).all())
+    menu_lieux = lieux.construire_menu(lignes)
+    if ville:
+        # On compare sans accents ni majuscules : « ouaga » compte pour Ouagadougou
+        couples = [(v, q) for v, q, _ in lignes
+                   if lieux.cle_ville(v) == ville and (not quartier or lieux.cle(q) == quartier)]
+        query = query.filter(db.or_(db.false(), *[
+            db.and_(Produit.ville == v, Produit.quartier.is_(None) if q is None else Produit.quartier == q)
+            for v, q in couples
+        ]))
     produits = query.order_by(Produit.ordre.asc(), Produit.cree_le.desc()).limit(100).all()
     pub = {'texte': PUB_TEXTE, 'lien': PUB_LIEN, 'image': PUB_IMAGE} if PUB_TEXTE else None
     return render_template('boutique/accueil.html',
                            produits=produits,
                            type_filtre=type_filtre,
                            recherche=recherche,
+                           menu_lieux=menu_lieux,
+                           total_lieux=sum(n for _, _, n in lignes),
+                           ville=ville,
+                           quartier=quartier,
                            whatsapp_number=WHATSAPP_NUMBER,
                            pub=pub,
                            om_active=OM_ACTIVE,
@@ -485,6 +504,15 @@ def admin_dashboard():
                            produits=produits, total=total,
                            actifs=actifs, total_vues=total_vues)
 
+def lieux_formulaire():
+    """Même liste de villes/quartiers que l'accueil, quartiers par ordre alphabétique."""
+    lignes = (db.session.query(Produit.ville, Produit.quartier, db.func.count(Produit.id))
+              .group_by(Produit.ville, Produit.quartier).all())
+    menu = lieux.construire_menu(lignes)
+    for v in menu:
+        v['quartiers'].sort(key=lambda q: q['cle'])
+    return menu
+
 @app.route('/admin/produit/nouveau', methods=['GET', 'POST'])
 @admin_required
 def admin_nouveau():
@@ -507,7 +535,8 @@ def admin_nouveau():
         db.session.commit()
         flash('success|Produit ajouté avec succès !')
         return redirect(url_for('admin_dashboard'))
-    return render_template('admin/form.html', produit=None, titre='Nouveau produit')
+    return render_template('admin/form.html', produit=None, titre='Nouveau produit',
+                           menu_lieux=lieux_formulaire(), ville_cle='', quartier_cle='')
 
 @app.route('/admin/produit/<int:pk>/modifier', methods=['GET', 'POST'])
 @admin_required
@@ -527,7 +556,9 @@ def admin_modifier(pk):
         db.session.commit()
         flash('success|Produit modifié avec succès !')
         return redirect(url_for('admin_dashboard'))
-    return render_template('admin/form.html', produit=produit, titre='Modifier le produit')
+    return render_template('admin/form.html', produit=produit, titre='Modifier le produit',
+                           menu_lieux=lieux_formulaire(),
+                           ville_cle=lieux.cle_ville(produit.ville), quartier_cle=lieux.cle(produit.quartier))
 
 @app.route('/admin/produit/<int:pk>/supprimer', methods=['POST'])
 @admin_required

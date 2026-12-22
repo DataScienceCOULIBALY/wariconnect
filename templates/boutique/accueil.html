@@ -682,6 +682,85 @@ header {
 .pub-num   { font-size: 1rem; font-weight: 700; color: var(--or); }
 .pub-cta   { padding: 12px 28px; background: var(--or); border-radius: 50px; color: var(--noir); font-weight: 700; font-size: 0.85rem; cursor: pointer; border: none; font-family: 'DM Sans',sans-serif; }
 
+/* LISTE VILLES / QUARTIERS */
+.lieux {
+  position: fixed;
+  top: 56px; left: 0; bottom: 0;
+  width: 250px;
+  z-index: 90;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.2) transparent;
+  touch-action: pan-y;
+  padding: 18px 12px 24px;
+  background: #151515;
+  border-right: 1px solid rgba(232,160,32,0.15);
+}
+.lieux h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Playfair Display', serif;
+  font-size: 1.1rem;
+  color: var(--or);
+  padding: 0 10px 12px;
+}
+.lieux-close { display: none; background: none; border: none; color: #fff; font-size: 1.1rem; padding: 6px 10px; cursor: pointer; }
+.lieux a, .lieux summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 10px;
+  border-radius: 10px;
+  color: var(--texte);
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.lieux summary { font-weight: 700; list-style: none; }
+.lieux summary::-webkit-details-marker { display: none; }
+.lieux summary .fleche { display: inline-block; margin-right: 8px; color: var(--or); transition: transform 0.2s; }
+.lieux details[open] summary .fleche { transform: rotate(90deg); }
+.lieux details a { margin-left: 14px; padding: 9px 10px; font-size: 0.9rem; }
+.lieux a:hover, .lieux summary:hover { background: rgba(255,255,255,0.07); }
+.lieux .nb { font-size: 0.75rem; color: rgba(255,255,255,0.55); }
+.lieux a.vide { color: rgba(255,255,255,0.5); }
+.lieux a.active { background: var(--or); color: var(--noir); font-weight: 700; }
+.lieux a.active .nb { color: var(--noir); }
+.lieux-fond { display: none; }
+.btn-lieux { display: none; }
+
+@media (min-width: 900px) {
+  .main { left: 250px; }
+}
+@media (max-width: 899px) {
+  .main { padding-top: 100px; }
+  .btn-lieux {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    top: 62px; left: 12px;
+    z-index: 90;
+    max-width: calc(100% - 24px);
+    padding: 8px 14px;
+    background: rgba(232,160,32,0.12);
+    border: 1.5px solid rgba(232,160,32,0.5);
+    border-radius: 50px;
+    color: var(--texte);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .lieux { top: 0; width: min(290px, 84vw); z-index: 210; transform: translateX(-100%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
+  .lieux.open { transform: none; visibility: visible; }
+  .lieux.open + .lieux-fond { display: block; position: fixed; inset: 0; z-index: 205; background: rgba(0,0,0,0.65); }
+  .lieux-close { display: block; }
+}
+
 @media (max-width: 420px) {
   .card-name { font-size: 1.9rem; }
   .card-location { font-size: 1rem; }
@@ -706,6 +785,34 @@ header {
   </div>
 </header>
 
+{# Liens qui gardent le type, la recherche et le lieu choisis #}
+{% set f_type = type_filtre if type_filtre != 'tous' else None %}
+{% set f_q = recherche or None %}
+{% set f_ville = ville or None %}
+{% set f_quartier = quartier or None %}
+{% set lieu = namespace(nom='') %}
+{% for v in menu_lieux if v.cle == ville %}
+  {% set lieu.nom = v.nom %}
+  {% for q in v.quartiers if q.cle == quartier %}{% set lieu.nom = q.nom ~ ', ' ~ v.nom %}{% endfor %}
+{% endfor %}
+
+<button class="btn-lieux" onclick="ouvrirLieux()">📍 {{ lieu.nom or 'Choisir une ville' }} ▾</button>
+
+<nav class="lieux" id="lieux" aria-label="Villes et quartiers">
+  <h3>Villes et quartiers <button class="lieux-close" onclick="fermerLieux()" aria-label="Fermer">✕</button></h3>
+  <a href="{{ url_for('accueil', type=f_type, q=f_q) }}" class="{% if not ville %}active{% endif %}">Toutes les villes <span class="nb">{{ total_lieux }}</span></a>
+  {% for v in menu_lieux %}
+  <details name="ville" {% if v.cle == ville or (not ville and loop.first) %}open{% endif %}>
+    <summary><span><span class="fleche">›</span>{{ v.nom }}</span> <span class="nb">{{ v.total }}</span></summary>
+    <a href="{{ url_for('accueil', type=f_type, q=f_q, ville=v.nom) }}" class="{% if v.cle == ville and not quartier %}active{% endif %}">{% if v.quartiers %}Tous les quartiers{% else %}Voir les profils{% endif %} <span class="nb">{{ v.total }}</span></a>
+    {% for q in v.quartiers %}
+    <a href="{{ url_for('accueil', type=f_type, q=f_q, ville=v.nom, quartier=q.nom) }}" class="{% if v.cle == ville and q.cle == quartier %}active{% elif not q.total %}vide{% endif %}">{{ q.nom }} <span class="nb">{{ q.total }}</span></a>
+    {% endfor %}
+  </details>
+  {% endfor %}
+</nav>
+<div class="lieux-fond" onclick="fermerLieux()"></div>
+
 <div class="main">
   <div class="swipe-area">
     <div class="card-stack" id="cardStack">
@@ -713,7 +820,7 @@ header {
       <div class="empty-state">
         <div class="empty-emoji">🔍</div>
         <h2>Aucun profil</h2>
-        <p>{% if recherche %}Aucun résultat pour « {{ recherche }} ».{% else %}Aucun profil disponible pour le moment.{% endif %}</p>
+        <p>{% if recherche %}Aucun résultat pour « {{ recherche }} »{% if lieu.nom %} à {{ lieu.nom }}{% endif %}.{% elif lieu.nom %}Pas encore de profil à {{ lieu.nom }}.{% else %}Aucun profil disponible pour le moment.{% endif %}</p>
         <a href="/" class="btn-reset">Voir tous les profils</a>
       </div>
       {% endif %}
@@ -752,17 +859,19 @@ header {
       {% if type_filtre and type_filtre != 'tous' %}
       <input type="hidden" name="type" value="{{ type_filtre }}">
       {% endif %}
+      {% if ville %}<input type="hidden" name="ville" value="{{ ville }}">{% endif %}
+      {% if quartier %}<input type="hidden" name="quartier" value="{{ quartier }}">{% endif %}
       <input type="text" name="q" placeholder="🔍 Nom, ville, quartier..." value="{{ recherche }}">
       <button type="submit">OK</button>
     </form>
     <div class="filter-chips">
-      <a href="/?{% if recherche %}q={{ recherche }}&{% endif %}type=tous"      class="filter-chip {% if type_filtre == 'tous' %}active{% endif %}">Tous</a>
-      <a href="/?{% if recherche %}q={{ recherche }}&{% endif %}type=personne"  class="filter-chip {% if type_filtre == 'personne' %}active{% endif %}">👤 Personnes</a>
-      <a href="/?{% if recherche %}q={{ recherche }}&{% endif %}type=whatsapp"  class="filter-chip {% if type_filtre == 'whatsapp' %}active{% endif %}">💬 WhatsApp</a>
-      <a href="/?{% if recherche %}q={{ recherche }}&{% endif %}type=telegram"  class="filter-chip {% if type_filtre == 'telegram' %}active{% endif %}">✈️ Telegram</a>
+      <a href="{{ url_for('accueil', type=None, q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'tous' %}active{% endif %}">Tous</a>
+      <a href="{{ url_for('accueil', type='personne', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'personne' %}active{% endif %}">👤 Personnes</a>
+      <a href="{{ url_for('accueil', type='whatsapp', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'whatsapp' %}active{% endif %}">💬 WhatsApp</a>
+      <a href="{{ url_for('accueil', type='telegram', q=f_q, ville=f_ville, quartier=f_quartier) }}" class="filter-chip {% if type_filtre == 'telegram' %}active{% endif %}">✈️ Telegram</a>
     </div>
     {% if recherche %}
-    <a href="/?type={{ type_filtre }}" class="filter-chip" style="display:block;text-align:center;margin-bottom:12px;">✕ Effacer la recherche</a>
+    <a href="{{ url_for('accueil', type=f_type, ville=f_ville, quartier=f_quartier) }}" class="filter-chip" style="display:block;text-align:center;margin-bottom:12px;">✕ Effacer la recherche</a>
     {% endif %}
     <button class="filter-close" onclick="fermerFiltres()">Fermer</button>
   </div>
@@ -874,7 +983,7 @@ const profiles = [
     isNew: {{ p.est_nouveau()|tojson }},
   }{% if not loop.last %},{% endif %}
   {% endfor %}
-  {% if pub %}
+  {% if pub and produits %}
   ,{
     id: 0,
     nom: "Info importante",
@@ -1023,6 +1132,7 @@ function renderStack() {
   stack.querySelectorAll('.swipe-card').forEach(c => c.remove());
   const remaining = profiles.length - current;
 
+  if (!profiles.length) return;   // le message « Aucun profil » du serveur reste affiché
   if (remaining <= 0) { showEmpty(); return; }
 
   counter.textContent = `${current + 1} / ${profiles.length}`;
@@ -1051,7 +1161,7 @@ function showEmpty() {
       <div class="empty-emoji">🎉</div>
       <h2>Tu as tout vu !</h2>
       <p>Tu as parcouru tous les profils disponibles.<br>Reviens bientôt pour en découvrir de nouveaux !</p>
-      <a href="/" class="btn-reset">Recommencer</a>
+      <button onclick="location.reload()" class="btn-reset">Recommencer</button>
     </div>`;
 }
 
@@ -1289,6 +1399,15 @@ function afficherEchecPaiement() {
   document.getElementById('zoneAttente').style.display = 'none';
   document.getElementById('zoneEchec').style.display   = 'block';
 }
+function ouvrirLieux() {
+  document.getElementById('lieux').classList.add('open');
+  history.pushState({modal: 'lieux'}, '');
+}
+function fermerLieux() {
+  if (!document.getElementById('lieux').classList.contains('open')) return;
+  document.getElementById('lieux').classList.remove('open');
+  if (history.state && history.state.modal) history.back();
+}
 function ouvrirFiltres() {
   document.getElementById('filterOverlay').classList.add('open');
   history.pushState({modal: 'filter'}, '');
@@ -1310,6 +1429,8 @@ window.addEventListener('popstate', () => {
     stopPoll();
   } else if (document.getElementById('filterOverlay').classList.contains('open')) {
     document.getElementById('filterOverlay').classList.remove('open');
+  } else if (document.getElementById('lieux').classList.contains('open')) {
+    document.getElementById('lieux').classList.remove('open');
   } else if (document.getElementById('iosModal').classList.contains('open')) {
     document.getElementById('iosModal').classList.remove('open');
   }
@@ -1322,6 +1443,10 @@ document.addEventListener('keydown', e => {
   }
   if (document.getElementById('filterOverlay').classList.contains('open')) {
     if (e.key === 'Escape') fermerFiltres();
+    return;
+  }
+  if (document.getElementById('lieux').classList.contains('open')) {
+    if (e.key === 'Escape') fermerLieux();
     return;
   }
   if (e.key === 'ArrowRight' || e.key === 'l') swipeRight();
@@ -1339,7 +1464,8 @@ function resetAutoTimer() {
   autoTimer = setTimeout(() => {
     const modalOuvert  = document.getElementById('modalContact').classList.contains('open');
     const filtresOuvert = document.getElementById('filterOverlay').classList.contains('open');
-    if (!modalOuvert && !filtresOuvert && !animating && current < profiles.length) {
+    const lieuxOuvert   = document.getElementById('lieux').classList.contains('open');
+    if (!modalOuvert && !filtresOuvert && !lieuxOuvert && !animating && current < profiles.length) {
       const card = document.querySelector('.card-depth-0');
       if (card) fly('left', card, profiles[current], true);
     }
