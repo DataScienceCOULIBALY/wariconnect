@@ -1,5 +1,9 @@
 self.addEventListener('install', e => e.waitUntil(caches.open('nongafo-v1').then(c => c.addAll(['/']))));
-self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => caches.match(e.request))));
+// Pages seulement : images, polices et envois passent sans intermédiaire
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate' || e.request.method !== 'GET') return;
+  e.respondWith(fetch(e.request).catch(async () => (await caches.match(e.request)) || Response.error()));
+});
 
 self.addEventListener('push', e => {
   let data = { titre: 'Nongafo', corps: 'Nouveau message !', url: '/' };
@@ -7,8 +11,8 @@ self.addEventListener('push', e => {
   e.waitUntil(
     self.registration.showNotification(data.titre, {
       body: data.corps,
-      icon: 'https://img.icons8.com/fluency/192/heart.png',
-      badge: 'https://img.icons8.com/fluency/96/heart.png',
+      icon: '/static/icone-192.png',
+      badge: '/static/icone-192.png',
       data: { url: data.url }
     })
   );

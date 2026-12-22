@@ -1,6 +1,5 @@
 import os
 import json
-import base64
 import secrets
 import hmac
 import hashlib
@@ -54,8 +53,8 @@ PUB_LIEN         = os.environ.get('PUB_LIEN', '')
 PUB_IMAGE        = os.environ.get('PUB_IMAGE', '')
 
 # ── Notifications Push (VAPID) ───────────────────────────────────────
-VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  '')
-VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
+VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  '').strip()
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '').strip()
 VAPID_EMAIL       = os.environ.get('VAPID_EMAIL',       'mailto:admin@nongafo.com')
 PUSH_ACTIVE       = PUSH_AVAILABLE and bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)
 
@@ -302,15 +301,21 @@ def incrementer_vue(pk):
 
 # ── Routes Notifications Push ────────────────────────────
 
+@app.route('/sw.js')
+def service_worker():
+    # À la racine : depuis /static/, il ne contrôlerait pas la page d'accueil
+    reponse = app.send_static_file('sw.js')
+    reponse.headers['Cache-Control'] = 'no-cache'
+    return reponse
+
 def send_push(sub, titre, corps):
     if not PUSH_ACTIVE:
         raise RuntimeError('Notifications push non configurées (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)')
-    pem = base64.urlsafe_b64decode(VAPID_PRIVATE_KEY + '==').decode()
     webpush(
         subscription_info={'endpoint': sub.endpoint,
                            'keys': {'p256dh': sub.p256dh, 'auth': sub.auth}},
         data=json.dumps({'titre': titre, 'corps': corps, 'url': '/'}),
-        vapid_private_key=pem,
+        vapid_private_key=VAPID_PRIVATE_KEY,
         vapid_claims={'sub': VAPID_EMAIL},
     )
 
@@ -353,7 +358,7 @@ def admin_push_envoyer():
             send_push(sub, titre, corps)
             envoyes += 1
         except WebPushException as e:
-            if e.response and e.response.status_code in (404, 410):
+            if e.response is not None and e.response.status_code in (404, 410):
                 db.session.delete(sub)
         except Exception:
             pass

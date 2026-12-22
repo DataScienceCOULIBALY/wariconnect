@@ -22,6 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{{ apercu_image }}">
 <link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icone-192.png">
 <meta name="theme-color" content="#E8A020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1541,7 +1542,7 @@ resetAutoTimer();
 
 // ── PWA INSTALL ───────────────────────────────────────────
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 let deferredPrompt = null;
@@ -1586,6 +1587,7 @@ if (isIOS && !window.navigator.standalone) {
 // ── Push Notifications ──────────────────────────────────────
 const VAPID_PUB = '{{ vapid_public_key }}';
 const btnBell   = document.getElementById('btnBell');
+if (!VAPID_PUB) btnBell.style.display = 'none'; // clés pas encore configurées
 
 function urlB64ToUint8(b) {
   const p = b.replace(/-/g,'+').replace(/_/g,'/');

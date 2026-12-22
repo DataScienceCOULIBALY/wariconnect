@@ -7,7 +7,7 @@
       "config": { "maxLambdaSize": "15mb" }
     },
     {
-      "src": "static/apercu.jpg",
+      "src": "static/**",
       "use": "@vercel/static"
     }
   ],
