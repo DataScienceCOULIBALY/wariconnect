@@ -13,12 +13,6 @@ from functools import lru_cache
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-try:
-    import numpy as np
-    import onnxruntime
-except ImportError:                # sans détecteur : tout est flouté
-    onnxruntime = None
-
 MODELE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modeles', 'yunet.onnx')
 LARGEUR_SORTIE = 600
 TAILLE_MAX = 15 * 1024 * 1024      # octets
@@ -35,6 +29,9 @@ def version(url):
 
 @lru_cache(maxsize=1)
 def _modele():
+    # Chargé à la première photo seulement, pour que les pages du site démarrent vite
+    import onnxruntime
+    onnxruntime.disable_telemetry_events()
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 1
     return onnxruntime.InferenceSession(MODELE, options, providers=['CPUExecutionProvider'])
@@ -42,6 +39,7 @@ def _modele():
 
 def _detecter(img, cote):
     """Visages (x, y, largeur, hauteur, score), l'image étant réduite à `cote` pixels."""
+    import numpy as np
     echelle = cote / max(img.size)
     petit = img.resize((max(1, round(img.width * echelle)), max(1, round(img.height * echelle))))
     toile = np.zeros((COTE, COTE, 3), np.float32)
@@ -62,7 +60,9 @@ def _detecter(img, cote):
 
 def trouver_visages(img):
     """Tous les visages, ou [] si aucun n'est certain."""
-    if onnxruntime is None:
+    try:
+        _modele()
+    except ImportError:            # sans détecteur : tout est flouté
         return []
     # Deux tailles : les gros plans sont mieux vus en petit
     candidats = sorted(_detecter(img, 640) + _detecter(img, 256), key=lambda v: -v[4])

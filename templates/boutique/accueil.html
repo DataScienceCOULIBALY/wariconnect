@@ -4,16 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Nongafo — Rencontres Burkina Faso</title>
-<meta property="og:title" content="Nongafo — Rencontres Burkina Faso">
-<meta property="og:description" content="Swipe les profils et contacte directement via WhatsApp. 🇧🇫">
+{# Aperçu quand le lien est partagé (WhatsApp, Facebook…). Changer v= si l'image change. #}
+{% set apercu_texte = "Dure journée ? Finis-la en bonne compagnie. Choisis ta ville, ton quartier et le type de relation." %}
+{% set apercu_image = url_for('static', filename='apercu.jpg', v=1, _external=True) %}
+<meta name="description" content="{{ apercu_texte }}">
+<meta property="og:site_name" content="Nongafo">
+<meta property="og:locale" content="fr_FR">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://nongafo.vercel.app">
-{% set og_image = (request.url_root.rstrip('/') ~ produits[0].photos_floutees()[0]) if produits and produits[0].photos_floutees() else '' %}
-{% if og_image %}
-<meta property="og:image" content="{{ og_image }}">
+<meta property="og:url" content="{{ url_for('accueil', _external=True) }}">
+<meta property="og:title" content="Nongafo : l'application de rencontre au Faso">
+<meta property="og:description" content="{{ apercu_texte }}">
+<meta property="og:image" content="{{ apercu_image }}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un couple qui s'enlace. Nongafo, l'application de rencontre au Faso">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="{{ og_image }}">
-{% endif %}
+<meta name="twitter:image" content="{{ apercu_image }}">
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#E8A020">
 <meta name="apple-mobile-web-app-capable" content="yes">
