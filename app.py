@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import secrets
 import hmac
@@ -76,10 +77,30 @@ app.jinja_env.globals['MENTION_PHOTO'] = "Photo d'illustration : ce n'est pas la
 
 # Ce que cherche la personne (facultatif sur chaque profil)
 RELATIONS = {
+    'massage':  '💆 Massage',
     'serieuse': '💍 Relation sérieuse',
     'soir':     "🌙 Plan d'un soir",
     'bavarder': '💬 Juste bavarder',
 }
+
+def lire_numero(saisie):
+    """« 70 00 00 00 », « +226 70000000 »… -> « 22670000000 ». Vide si ce n'est pas un numéro."""
+    n = re.sub(r'\D', '', saisie or '')
+    if n.startswith('00'):
+        n = n[2:]
+    if len(n) == 8:
+        n = '226' + n
+    return n if 10 <= len(n) <= 15 else ''
+
+def formater_numero(n):
+    n = re.sub(r'\D', '', n or '')
+    if len(n) == 11 and n.startswith('226'):
+        return '+226 ' + ' '.join(n[i:i+2] for i in range(3, 11, 2))
+    return '+' + n if n else ''
+
+def lien_aide(message):
+    """WhatsApp du propriétaire du site, pour l'aide."""
+    return f"https://wa.me/{WHATSAPP_NUMBER}?text={urllib.parse.quote(message)}"
 
 # ── Modèles ─────────────────────────────────────────────
 class Produit(db.Model):
@@ -96,11 +117,16 @@ class Produit(db.Model):
     ordre       = db.Column(db.Integer, default=0)
     vues          = db.Column(db.Integer, default=0)
     cree_le       = db.Column(db.DateTime, default=datetime.utcnow)
+    # Numéro de la personne (226XXXXXXXX) : c'est ce que le client paie.
+    # Ne jamais l'envoyer à une page publique avant un paiement confirmé.
     whatsapp_perso= db.Column(db.String(30), nullable=True)
     relation      = db.Column(db.String(20), nullable=True)   # clé de RELATIONS, vide = non précisé
 
     def prix_formate(self):
         return f"{self.prix:,} FCFA".replace(",", " ")
+
+    def numero_formate(self):
+        return formater_numero(self.whatsapp_perso)
 
     def emoji(self):
         return {'personne': '👤', 'whatsapp': '💬', 'telegram': '✈️'}.get(self.type, '👤')
@@ -249,6 +275,7 @@ def accueil():
                            relation=relation,
                            relations=RELATIONS,
                            whatsapp_number=WHATSAPP_NUMBER,
+                           aide_url=lien_aide("Bonjour ! J'ai besoin d'aide sur Nongafo."),
                            pub=pub,
                            om_active=OM_ACTIVE,
                            om_otp_ussd=OM_OTP_USSD,
@@ -266,8 +293,7 @@ def detail_produit(pk):
         f"Paiement : Orange Money ou Moov Money\n"
         f"Merci de me donner le numéro de dépôt."
     )
-    wa_num = produit.whatsapp_perso or WHATSAPP_NUMBER
-    whatsapp_url = f"https://wa.me/{wa_num}?text={urllib.parse.quote(message)}"
+    whatsapp_url = lien_aide(message)
     similaires = Produit.query.filter_by(actif=True, type=produit.type).filter(Produit.id != pk).limit(4).all()
     return render_template('boutique/detail.html',
                            produit=produit,
@@ -453,18 +479,28 @@ def paiement_statut(token):
         except Exception as e:
             app.logger.info('SasPay verify: %s', e)
 
-    result = {'statut': paiement.statut}
-    if paiement.statut == 'confirme':
-        profil       = paiement.profil
-        wa_num       = profil.whatsapp_perso or WHATSAPP_NUMBER
-        locTxt       = f"{profil.quartier + ', ' if profil.quartier else ''}{profil.ville}"
-        msg          = (f"Bonjour ! J'ai payé {profil.prix_formate()} via Orange/Moov Money "
-                        f"pour contacter : *{profil.nom}*\n📍 {locTxt}\n"
-                        f"Merci de m'envoyer le contact 🙏")
-        result['contact']    = wa_num
-        result['nom']        = profil.nom
-        result['whatsapp']   = f"https://wa.me/{wa_num}?text={urllib.parse.quote(msg)}"
-    return jsonify(result)
+    return jsonify({'statut': paiement.statut})
+
+
+@app.route('/contact/<token>')
+def contact_paye(token):
+    """Page du client : attend le paiement, puis affiche le numéro de la personne."""
+    paiement = Paiement.query.filter_by(token=token).first_or_404()
+    profil   = paiement.profil
+    statut   = paiement.statut
+    if statut == 'en_attente' and (datetime.utcnow() - paiement.cree_le).total_seconds() > 86400:
+        statut = 'expire'
+    numero = lire_numero(profil.whatsapp_perso) if statut == 'confirme' else ''
+    bonjour = urllib.parse.quote("Bonjour ! J'ai eu ton contact sur Nongafo.")
+    aide = f"Bonjour ! J'ai besoin d'aide pour mon paiement sur Nongafo ({profil.nom}, paiement n° {paiement.id})."
+    page = app.make_response(render_template(
+        'boutique/contact.html', statut=statut, token=token, profil=profil, numero=numero,
+        numero_affiche=formater_numero(numero),
+        whatsapp_url=f'https://wa.me/{numero}?text={bonjour}' if numero else '',
+        aide_url=lien_aide(aide)))
+    page.headers['Cache-Control'] = 'no-store'
+    page.headers['X-Robots-Tag']  = 'noindex'
+    return page
 
 
 @app.route('/paiement/webhook', methods=['POST'])
@@ -552,6 +588,17 @@ def relation_formulaire():
     r = request.form.get('relation', '')
     return r if r in RELATIONS else None
 
+def numero_formulaire(ancien=None):
+    """Numéro de la personne. Une saisie incorrecte est signalée et ne remplace pas l'ancien numéro."""
+    saisie = request.form.get('whatsapp_perso', '').strip()
+    if not saisie:
+        return None
+    numero = lire_numero(saisie)
+    if not numero:
+        flash("info|Le numéro de la personne n'est pas correct, il n'a pas été enregistré.")
+        return ancien
+    return numero
+
 def lieux_formulaire():
     """Même liste de villes/quartiers que l'accueil, quartiers par ordre alphabétique."""
     lignes = (db.session.query(Produit.ville, Produit.quartier, db.func.count(Produit.id))
@@ -577,7 +624,7 @@ def admin_nouveau():
             actif          = request.form.get('actif') == 'on',
             ordre          = int(request.form.get('ordre', 0)),
             cree_le        = datetime.utcnow(),
-            whatsapp_perso = request.form.get('whatsapp_perso', '') or None,
+            whatsapp_perso = numero_formulaire(),
             relation       = relation_formulaire(),
         )
         db.session.add(produit)
@@ -601,7 +648,7 @@ def admin_modifier(pk):
         produit.description    = request.form.get('description', '') or None
         produit.actif          = request.form.get('actif') == 'on'
         produit.ordre          = int(request.form.get('ordre', 0))
-        produit.whatsapp_perso = request.form.get('whatsapp_perso', '') or None
+        produit.whatsapp_perso = numero_formulaire(produit.whatsapp_perso)
         produit.relation       = relation_formulaire()
         db.session.commit()
         flash('success|Produit modifié avec succès !')

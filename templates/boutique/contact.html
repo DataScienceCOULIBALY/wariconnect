@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Ton contact — Nongafo</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--or:#E8A020;--noir:#0D0D0D;--texte:#F5EFE6;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'DM Sans',sans-serif;background:var(--noir);color:var(--texte);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;font-size:1.06rem;line-height:1.5;}
+  .box{background:#161616;border:1px solid rgba(232,160,32,.2);border-radius:24px;width:100%;max-width:420px;padding:32px 22px;text-align:center;}
+  .logo{font-family:'Playfair Display',serif;font-size:1.7rem;font-weight:900;color:var(--or);margin-bottom:20px;}
+  .logo span{color:var(--texte);}
+  h1{font-size:1.3rem;line-height:1.3;margin-bottom:8px;}
+  .ok{color:#2ecc71;}
+  .nom{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;margin-top:14px;overflow-wrap:anywhere;}
+  .doux{color:rgba(255,255,255,.7);}
+  .numero{margin:16px 0;padding:18px 8px;border:1.5px solid rgba(232,160,32,.5);border-radius:16px;background:rgba(232,160,32,.1);font-size:clamp(1.35rem,7vw,1.8rem);font-weight:700;color:var(--or);white-space:nowrap;user-select:all;}
+  .btn{display:block;width:100%;padding:15px;margin-top:10px;border:none;border-radius:14px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;}
+  .wa{background:#25D366;color:#08310f;}
+  .appel{background:var(--or);color:var(--noir);}
+  .copie{background:rgba(255,255,255,.08);color:var(--texte);}
+  .note{margin-top:18px;font-size:1rem;}
+  .aide{display:block;margin-top:22px;padding:8px;color:#25D366;}
+  .retour{display:block;margin-top:6px;padding:8px;color:rgba(255,255,255,.7);}
+  .sablier{font-size:2.4rem;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<main class="box">
+  <div class="logo">Nonga<span>fo</span></div>
+
+  {% if statut == 'confirme' %}
+    <h1 class="ok">🎉 Paiement confirmé !</h1>
+    {% if numero %}
+      <p class="doux">Voici le numéro de</p>
+      <div class="nom">{{ profil.nom }}</div>
+      <div class="numero" id="numero">{{ numero_affiche }}</div>
+      <a class="btn wa" href="{{ whatsapp_url }}" target="_blank" rel="noopener">💬 Écrire sur WhatsApp</a>
+      <a class="btn appel" href="tel:+{{ numero }}">📞 Appeler</a>
+      <button class="btn copie" type="button" onclick="copier(this)">Copier le numéro</button>
+      <p class="note doux">Note bien ce numéro ou garde le lien de cette page.</p>
+    {% else %}
+      <div class="nom">{{ profil.nom }}</div>
+      <p class="note">Ton paiement est bien reçu, mais le numéro n'est pas encore sur le site. Écris-nous et on te le donne.</p>
+      <a class="btn wa" href="{{ aide_url }}" target="_blank" rel="noopener">💬 Demander le numéro</a>
+    {% endif %}
+  {% elif statut == 'en_attente' %}
+    <div class="sablier">⏳</div>
+    <h1>Confirme le paiement sur ton téléphone</h1>
+    <p class="doux">Reste sur cette page. Le numéro de {{ profil.nom }} s'affiche dès que le paiement est confirmé.</p>
+  {% else %}
+    <h1>{{ 'Ce paiement a expiré' if statut == 'expire' else "Le paiement n'a pas marché" }}</h1>
+    <p class="doux">Tu peux essayer encore. Si ton argent est parti, écris-nous.</p>
+    <a class="btn appel" href="/#p{{ profil.id }}">Réessayer</a>
+  {% endif %}
+
+  <a class="aide" href="{{ aide_url }}" target="_blank" rel="noopener">Un problème ? Écris-nous sur WhatsApp</a>
+  <a class="retour" href="/">← Retour aux profils</a>
+</main>
+<script>
+{% if statut == 'confirme' and numero %}
+async function copier(b) {
+  try { await navigator.clipboard.writeText('+{{ numero }}'); b.textContent = '✓ Numéro copié'; }
+  catch (_) { getSelection().selectAllChildren(document.getElementById('numero')); b.textContent = 'Numéro sélectionné'; }
+}
+{% elif statut == 'en_attente' %}
+setInterval(async () => {
+  try {
+    const d = await (await fetch('/paiement/statut/{{ token }}')).json();
+    if (d.statut && d.statut !== 'en_attente') location.reload();
+  } catch (_) {}
+}, 3000);
+{% endif %}
+</script>
+</body>
+</html>

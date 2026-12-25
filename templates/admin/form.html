@@ -130,6 +130,13 @@
                  value="{{ produit.nom if produit else '' }}" required>
         </div>
 
+        <div class="field full">
+          <label>📞 Numéro de la personne</label>
+          <input type="tel" name="whatsapp_perso" placeholder="ex: 70 00 00 00" maxlength="30"
+                 value="{{ produit.numero_formate() if produit else '' }}">
+          <div class="hint">C'est le numéro que le client paie. Il le voit seulement après son paiement confirmé.<br>Pour un groupe, mets le numéro du responsable.</div>
+        </div>
+
         <!-- MULTI PHOTOS -->
         <div class="field full">
           <label>Photos (jusqu'à 5 URLs)</label>
@@ -272,13 +279,6 @@
           <input type="number" name="ordre" placeholder="0" min="0"
                  value="{{ produit.ordre if produit else 0 }}">
           <div class="hint">0 = en premier</div>
-        </div>
-
-        <div class="field">
-          <label>WhatsApp personnalisé <span style="color:rgba(255,255,255,0.62)">(optionnel)</span></label>
-          <input type="text" name="whatsapp_perso" placeholder="ex: 22670000000"
-                 value="{{ produit.whatsapp_perso if produit and produit.whatsapp_perso else '' }}">
-          <div class="hint">Numéro sans + ni espaces. Si vide, le numéro global est utilisé.</div>
         </div>
 
         <div class="field" style="display:flex;flex-direction:column;justify-content:center;">

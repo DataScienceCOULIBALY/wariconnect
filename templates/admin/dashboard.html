@@ -49,6 +49,8 @@
   .btn-del{padding:6px 14px;background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.2);border-radius:8px;color:#e74c3c;font-size:0.96rem;cursor:pointer;transition:all .2s;}
   .btn-del:hover{background:rgba(192,57,43,.25);}
   .prix{color:#E8A020;font-weight:600;}
+  .sans-numero{color:#ff8a7a;text-decoration:none;font-weight:600;}
+  .numero-ligne{margin-top:3px;font-size:.95rem;color:rgba(255,255,255,.7);white-space:nowrap;}
   .badge,.prix,.btn-edit,.btn-del,.btn-add{white-space:nowrap;}
   /* Flash */
   .flash{padding:12px 16px;border-radius:10px;margin-bottom:20px;font-size:1.02rem;}
@@ -81,7 +83,7 @@
   .hamburger{display:none;position:fixed;top:12px;left:12px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.18rem;line-height:1;}
   @media(max-width:768px){.hamburger{display:block;}}
   /* Écran moyen : cartes au lieu du tableau trop large */
-  @media(max-width:1180px){.table-wrap table{display:none;}.prod-card{display:block;}}
+  @media(max-width:1340px){.table-wrap table{display:none;}.prod-card{display:block;}}
   .overlay-mob{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:199;}
   .overlay-mob.open{display:block;}
 </style>
@@ -164,7 +166,7 @@
         {% for p in produits %}
         <tr>
           <td><span class="badge badge-{{ p.type }}">{{ p.emoji() }} {{ p.type }}</span></td>
-          <td><strong>{{ p.nom }}</strong></td>
+          <td><strong>{{ p.nom }}</strong><div class="numero-ligne">📞 {% if p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<a href="/admin/produit/{{ p.id }}/modifier" class="sans-numero">⚠️ À ajouter</a>{% endif %}</div></td>
           <td>{{ p.ville }}{% if p.quartier %}, {{ p.quartier }}{% endif %}</td>
           <td class="prix">{{ p.prix_formate() }}</td>
           <td>{{ p.ordre }}</td>
@@ -204,6 +206,7 @@
           &nbsp;📍 {{ p.ville }}{% if p.quartier %}, {{ p.quartier }}{% endif %}
           &nbsp;👁️ {{ p.vues or 0 }}
         </div>
+        <div class="prod-card-meta">📞 {% if p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<span class="sans-numero">Numéro à ajouter</span>{% endif %}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
         <span class="prod-card-prix">{{ p.prix_formate() }}</span>
