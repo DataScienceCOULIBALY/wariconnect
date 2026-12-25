@@ -9,36 +9,36 @@
   *{margin:0;padding:0;box-sizing:border-box;}
   body{font-family:'DM Sans',sans-serif;background:#0a0a0a;color:#F5EFE6;min-height:100vh;}
   .sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:#111;border-right:1px solid rgba(232,160,32,.12);padding:24px 16px;display:flex;flex-direction:column;gap:6px;z-index:250;}
-  .sidebar-logo{font-family:'Playfair Display',serif;font-size:1.2rem;color:#E8A020;padding:8px 12px;margin-bottom:16px;}
-  .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.5);text-decoration:none;font-size:.88rem;transition:all .2s;}
+  .sidebar-logo{font-family:'Playfair Display',serif;font-size:1.25rem;color:#E8A020;padding:8px 12px;margin-bottom:16px;}
+  .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,0.62);text-decoration:none;font-size:1.02rem;transition:all .2s;}
   .sidebar a:hover,.sidebar a.active{background:rgba(232,160,32,.1);color:#E8A020;}
   .sidebar-bottom{margin-top:auto;}
   .main{margin-left:220px;padding:32px;max-width:1000px;}
   .page-title{font-family:'Playfair Display',serif;font-size:1.8rem;margin-bottom:4px;}
-  .page-sub{color:rgba(255,255,255,.35);font-size:.85rem;margin-bottom:28px;}
+  .page-sub{color:rgba(255,255,255,0.62);font-size:1rem;margin-bottom:28px;}
   .card{background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:28px;}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
   .field{margin-bottom:18px;}
   .field.full{grid-column:1/-1;}
-  .field label{display:block;font-size:.78rem;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
-  .field input,.field select,.field textarea{width:100%;padding:12px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:#fff;font-family:'DM Sans',sans-serif;font-size:.93rem;outline:none;transition:border-color .2s;}
+  .field label{display:block;font-size:0.95rem;color:rgba(255,255,255,0.62);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+  .field input,.field select,.field textarea{width:100%;padding:12px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:#fff;font-family:'DM Sans',sans-serif;font-size:1.06rem;outline:none;transition:border-color .2s;}
   .field input:focus,.field select:focus,.field textarea:focus{border-color:#E8A020;}
   .field select option{background:#1a1a1a;}
   .field textarea{resize:vertical;min-height:80px;}
-  .field input::placeholder,.field textarea::placeholder{color:rgba(255,255,255,.2);}
-  .hint{font-size:.75rem;color:rgba(255,255,255,.25);margin-top:5px;line-height:1.5;}
+  .field input::placeholder,.field textarea::placeholder{color:rgba(255,255,255,0.62);}
+  .hint{font-size:0.92rem;color:rgba(255,255,255,0.62);margin-top:5px;line-height:1.5;}
 
   /* Multi-photos */
   .photos-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
   .photo-item{display:flex;gap:8px;align-items:center;}
   .photo-item input{flex:1;}
   .photo-item .preview{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid rgba(232,160,32,.2);flex-shrink:0;display:none;}
-  .btn-remove{width:32px;height:32px;background:rgba(192,57,43,.2);border:1px solid rgba(192,57,43,.3);border-radius:8px;color:#e74c3c;cursor:pointer;font-size:.9rem;flex-shrink:0;}
-  .btn-add-photo{padding:8px 16px;background:rgba(232,160,32,.1);border:1px solid rgba(232,160,32,.2);border-radius:8px;color:#E8A020;font-size:.82rem;cursor:pointer;transition:all .2s;margin-top:4px;}
+  .btn-remove{width:32px;height:32px;background:rgba(192,57,43,.2);border:1px solid rgba(192,57,43,.3);border-radius:8px;color:#e74c3c;cursor:pointer;font-size:1.03rem;flex-shrink:0;}
+  .btn-add-photo{padding:8px 16px;background:rgba(232,160,32,.1);border:1px solid rgba(232,160,32,.2);border-radius:8px;color:#E8A020;font-size:0.97rem;cursor:pointer;transition:all .2s;margin-top:4px;}
   .btn-add-photo:hover{background:rgba(232,160,32,.2);}
-  .btn-upload{padding:6px 12px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.25);border-radius:8px;color:#25D366;font-size:.78rem;cursor:pointer;flex-shrink:0;transition:all .2s;}
+  .btn-upload{padding:6px 12px;background:rgba(37,211,102,.1);border:1px solid rgba(37,211,102,.25);border-radius:8px;color:#25D366;font-size:0.95rem;cursor:pointer;flex-shrink:0;transition:all .2s;}
   .btn-upload:hover{background:rgba(37,211,102,.2);}
-  .upload-progress{font-size:.72rem;color:#E8A020;margin-left:6px;display:none;}
+  .upload-progress{font-size:0.9rem;color:#E8A020;margin-left:6px;display:none;}
 
   /* Switch */
   .switch-row{display:flex;align-items:center;gap:12px;margin-top:10px;}
@@ -48,12 +48,12 @@
   .slider:before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
   input:checked+.slider{background:#25D366;}
   input:checked+.slider:before{left:23px;}
-  .switch-label{font-size:.88rem;color:rgba(255,255,255,.6);}
+  .switch-label{font-size:1.02rem;color:rgba(255,255,255,.6);}
 
   .btn-row{display:flex;gap:12px;margin-top:8px;}
-  .btn-save{padding:13px 28px;background:#E8A020;border:none;border-radius:10px;color:#0D0D0D;font-weight:600;font-size:.95rem;cursor:pointer;transition:all .2s;}
+  .btn-save{padding:13px 28px;background:#E8A020;border:none;border-radius:10px;color:#0D0D0D;font-weight:600;font-size:1.07rem;cursor:pointer;transition:all .2s;}
   .btn-save:hover{background:#f5b835;transform:translateY(-1px);}
-  .btn-cancel{padding:13px 20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:rgba(255,255,255,.5);font-size:.95rem;text-decoration:none;transition:all .2s;}
+  .btn-cancel{padding:13px 20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:rgba(255,255,255,0.62);font-size:1.07rem;text-decoration:none;transition:all .2s;}
   .btn-cancel:hover{background:rgba(255,255,255,.08);}
   @media(max-width:768px){
     .sidebar{transform:translateX(-100%);transition:transform .25s;}
@@ -61,7 +61,7 @@
     .main{margin-left:0;padding:64px 16px 16px;}
     .row{grid-template-columns:1fr;}
   }
-  .hamburger{display:none;position:fixed;top:14px;left:14px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.1rem;line-height:1;}
+  .hamburger{display:none;position:fixed;top:14px;left:14px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.18rem;line-height:1;}
   @media(max-width:768px){.hamburger{display:block;}}
   .overlay-mob{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:199;}
   .overlay-mob.open{display:block;}
@@ -69,23 +69,23 @@
   .layout{display:flex;gap:24px;align-items:flex-start;}
   .form-col{flex:1;min-width:0;}
   .preview-panel{width:320px;flex-shrink:0;position:sticky;top:24px;}
-  .preview-title{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.3);margin-bottom:12px;}
+  .preview-title{font-size:0.92rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.62);margin-bottom:12px;}
   .card-preview{width:100%;aspect-ratio:320/480;border-radius:20px;overflow:hidden;position:relative;background:linear-gradient(135deg,#1a1a2e,#16213e);}
   .card-preview img{width:100%;height:100%;object-fit:cover;display:block;}
   .card-preview-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.3) 50%,transparent 100%);}
-  .card-preview-badge{position:absolute;top:12px;left:12px;padding:4px 12px;border-radius:50px;font-size:.7rem;font-weight:600;text-transform:uppercase;}
+  .card-preview-badge{position:absolute;top:12px;left:12px;padding:4px 12px;border-radius:50px;font-size:0.89rem;font-weight:600;text-transform:uppercase;}
   .badge-personne{background:#C0392B;color:#fff;}
   .badge-whatsapp{background:#25D366;color:#fff;}
   .badge-telegram{background:#0088CC;color:#fff;}
   .card-preview-info{position:absolute;bottom:0;left:0;right:0;padding:20px 16px 16px;}
-  .card-preview-name{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;margin-bottom:4px;}
+  .card-preview-name{font-family:'Playfair Display',serif;font-size:1.33rem;font-weight:700;margin-bottom:4px;}
   .card-preview-loc{font-size:1.4rem;color:#E8A020;margin-bottom:6px;}
   @media(max-width:1100px){.row{grid-template-columns:1fr;}}
   @media(max-width:768px){
     .layout{flex-direction:column;align-items:stretch;}
     .preview-panel{position:static;width:100%;max-width:320px;margin:0 auto;}
   }
-  .card-preview-price{font-size:1rem;font-weight:600;color:#E8A020;}
+  .card-preview-price{font-size:1.11rem;font-weight:600;color:#E8A020;}
 </style>
 </head>
 <body>
@@ -203,7 +203,7 @@
         </div>
 
         <div class="field">
-          <label for="choixQuartier">Quartier <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <label for="choixQuartier">Quartier <span style="color:rgba(255,255,255,0.62)">(optionnel)</span></label>
           <select id="choixQuartier" autocomplete="off"></select>
           <input type="text" name="quartier" id="champQuartier" placeholder="Écris le nom du quartier" list="quartiers-bf"
                  value="{{ produit.quartier if produit and produit.quartier else '' }}" autocomplete="off" style="display:none;margin-top:8px;">
@@ -253,7 +253,7 @@
         </div>
 
         <div class="field full">
-          <label for="choixRelation">Cherche <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <label for="choixRelation">Cherche <span style="color:rgba(255,255,255,0.62)">(optionnel)</span></label>
           <select name="relation" id="choixRelation">
             <option value="">Non précisé</option>
             {% for k, nom in relations.items() %}
@@ -263,7 +263,7 @@
         </div>
 
         <div class="field full">
-          <label>Description <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <label>Description <span style="color:rgba(255,255,255,0.62)">(optionnel)</span></label>
           <textarea name="description" placeholder="Décris ce profil ou groupe...">{{ produit.description if produit and produit.description else '' }}</textarea>
         </div>
 
@@ -275,7 +275,7 @@
         </div>
 
         <div class="field">
-          <label>WhatsApp personnalisé <span style="color:rgba(255,255,255,.25)">(optionnel)</span></label>
+          <label>WhatsApp personnalisé <span style="color:rgba(255,255,255,0.62)">(optionnel)</span></label>
           <input type="text" name="whatsapp_perso" placeholder="ex: 22670000000"
                  value="{{ produit.whatsapp_perso if produit and produit.whatsapp_perso else '' }}">
           <div class="hint">Numéro sans + ni espaces. Si vide, le numéro global est utilisé.</div>

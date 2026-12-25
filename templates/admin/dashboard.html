@@ -10,31 +10,31 @@
   body{font-family:'DM Sans',sans-serif;background:#0a0a0a;color:#F5EFE6;min-height:100vh;}
   /* Sidebar */
   .sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:#111;border-right:1px solid rgba(232,160,32,.12);padding:24px 16px;display:flex;flex-direction:column;gap:6px;z-index:250;}
-  .sidebar-logo{font-family:'Playfair Display',serif;font-size:1.2rem;color:#E8A020;padding:8px 12px;margin-bottom:16px;}
-  .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.5);text-decoration:none;font-size:.88rem;transition:all .2s;}
+  .sidebar-logo{font-family:'Playfair Display',serif;font-size:1.25rem;color:#E8A020;padding:8px 12px;margin-bottom:16px;}
+  .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,0.62);text-decoration:none;font-size:1.02rem;transition:all .2s;}
   .sidebar a:hover,.sidebar a.active{background:rgba(232,160,32,.1);color:#E8A020;}
   .sidebar-bottom{margin-top:auto;}
   /* Main */
   .main{margin-left:220px;padding:32px;}
   .page-title{font-family:'Playfair Display',serif;font-size:1.8rem;margin-bottom:8px;}
-  .page-sub{color:rgba(255,255,255,.35);font-size:.85rem;margin-bottom:28px;}
+  .page-sub{color:rgba(255,255,255,0.62);font-size:1rem;margin-bottom:28px;}
   /* Stats */
   .stats{display:flex;gap:16px;margin-bottom:28px;}
   .stat{background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:20px 24px;flex:1;}
   .stat-val{font-size:2rem;font-weight:700;color:#E8A020;}
-  .stat-label{font-size:.8rem;color:rgba(255,255,255,.35);margin-top:2px;}
+  .stat-label{font-size:0.96rem;color:rgba(255,255,255,0.62);margin-top:2px;}
   /* Toolbar */
   .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
-  .btn-add{padding:10px 20px;background:#E8A020;border:none;border-radius:10px;color:#0D0D0D;font-weight:600;font-size:.88rem;cursor:pointer;text-decoration:none;transition:all .2s;}
+  .btn-add{padding:10px 20px;background:#E8A020;border:none;border-radius:10px;color:#0D0D0D;font-weight:600;font-size:1.02rem;cursor:pointer;text-decoration:none;transition:all .2s;}
   .btn-add:hover{background:#f5b835;transform:translateY(-1px);}
   /* Table */
-  .table-wrap{background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;overflow:hidden;}
+  .table-wrap{background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;overflow-x:auto;}
   table{width:100%;border-collapse:collapse;}
-  th{padding:12px 16px;text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.06);}
-  td{padding:14px 16px;font-size:.88rem;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;}
+  th{padding:12px 16px;text-align:left;font-size:0.92rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.62);border-bottom:1px solid rgba(255,255,255,.06);}
+  td{padding:14px 16px;font-size:1.02rem;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;}
   tr:last-child td{border-bottom:none;}
   tr:hover td{background:rgba(255,255,255,.02);}
-  .badge{padding:4px 10px;border-radius:50px;font-size:.72rem;font-weight:600;}
+  .badge{padding:4px 10px;border-radius:50px;font-size:0.9rem;font-weight:600;}
   .badge-personne{background:rgba(192,57,43,.2);color:#e74c3c;}
   .badge-whatsapp{background:rgba(37,211,102,.15);color:#25D366;}
   .badge-telegram{background:rgba(0,136,204,.15);color:#0088CC;}
@@ -44,22 +44,23 @@
   .toggle-btn::after{content:'';position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s;}
   .toggle-btn.on::after{left:21px;}
   .toggle-btn.off::after{left:3px;}
-  .btn-edit{padding:6px 14px;background:rgba(232,160,32,.15);border:1px solid rgba(232,160,32,.3);border-radius:8px;color:#E8A020;font-size:.8rem;text-decoration:none;transition:all .2s;}
+  .btn-edit{padding:6px 14px;background:rgba(232,160,32,.15);border:1px solid rgba(232,160,32,.3);border-radius:8px;color:#E8A020;font-size:0.96rem;text-decoration:none;transition:all .2s;}
   .btn-edit:hover{background:rgba(232,160,32,.3);}
-  .btn-del{padding:6px 14px;background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.2);border-radius:8px;color:#e74c3c;font-size:.8rem;cursor:pointer;transition:all .2s;}
+  .btn-del{padding:6px 14px;background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.2);border-radius:8px;color:#e74c3c;font-size:0.96rem;cursor:pointer;transition:all .2s;}
   .btn-del:hover{background:rgba(192,57,43,.25);}
   .prix{color:#E8A020;font-weight:600;}
+  .badge,.prix,.btn-edit,.btn-del,.btn-add{white-space:nowrap;}
   /* Flash */
-  .flash{padding:12px 16px;border-radius:10px;margin-bottom:20px;font-size:.88rem;}
+  .flash{padding:12px 16px;border-radius:10px;margin-bottom:20px;font-size:1.02rem;}
   .flash.success{background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.25);color:#25D366;}
   .flash.info{background:rgba(232,160,32,.1);border:1px solid rgba(232,160,32,.2);color:#E8A020;}
-  .empty{text-align:center;padding:48px;color:rgba(255,255,255,.2);}
+  .empty{text-align:center;padding:48px;color:rgba(255,255,255,0.62);}
   /* CARTES MOBILE */
   .prod-card{display:none;background:#1e1e1e;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:16px;margin-bottom:12px;}
   .prod-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:8px;}
-  .prod-card-name{font-size:1rem;font-weight:700;color:#fff;flex:1;}
-  .prod-card-meta{font-size:.8rem;color:rgba(255,255,255,.4);margin-top:3px;}
-  .prod-card-prix{font-size:1rem;font-weight:700;color:#E8A020;white-space:nowrap;}
+  .prod-card-name{font-size:1.11rem;font-weight:700;color:#fff;flex:1;}
+  .prod-card-meta{font-size:0.96rem;color:rgba(255,255,255,0.62);margin-top:3px;}
+  .prod-card-prix{font-size:1.11rem;font-weight:700;color:#E8A020;white-space:nowrap;}
   .prod-card-actions{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);}
   .prod-card-actions .btn-edit{flex:1;text-align:center;padding:10px;}
   .prod-card-actions .btn-del{padding:10px 16px;}
@@ -77,8 +78,10 @@
     .prod-card{display:block;}
     .page-title{font-size:1.4rem;margin-top:4px;}
   }
-  .hamburger{display:none;position:fixed;top:12px;left:12px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.1rem;line-height:1;}
+  .hamburger{display:none;position:fixed;top:12px;left:12px;z-index:300;background:#E8A020;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:1.18rem;line-height:1;}
   @media(max-width:768px){.hamburger{display:block;}}
+  /* Écran moyen : cartes au lieu du tableau trop large */
+  @media(max-width:1180px){.table-wrap table{display:none;}.prod-card{display:block;}}
   .overlay-mob{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:199;}
   .overlay-mob.open{display:block;}
 </style>
@@ -125,8 +128,20 @@
     </div>
   </div>
 
+  <!-- SECTION NOTIFICATIONS PUSH -->
+  <div style="margin-bottom:28px;background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:20px;">
+    <div style="font-weight:600;font-family:inherit;font-size:1.11rem;margin-bottom:14px;color:#E8A020;">🔔 Envoyer une notification push</div>
+    <form method="post" action="/admin/push/envoyer" style="display:flex;flex-direction:column;gap:10px;">
+      <input type="text" name="titre" placeholder="Titre (ex: Nouveau profil 🔥)" value="Nongafo"
+             style="background:#0D0D0D;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px 14px;color:#F5EFE6;font-family:inherit;font-size:1.03rem;outline:none;">
+      <textarea name="corps" rows="2" placeholder="Message à envoyer à tous les abonnés…" required
+                style="background:#0D0D0D;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px 14px;color:#F5EFE6;font-family:inherit;font-size:1.03rem;outline:none;resize:vertical;"></textarea>
+      <button type="submit" style="background:#E8A020;border:none;border-radius:10px;padding:11px 20px;color:#0D0D0D;font-weight:700;font-family:inherit;font-size:1.03rem;cursor:pointer;align-self:flex-start;">Envoyer</button>
+    </form>
+  </div>
+
   <div class="toolbar">
-    <div style="font-size:.9rem;color:rgba(255,255,255,.4);">{{ total }} produit(s)</div>
+    <div style="font-size:1.03rem;color:rgba(255,255,255,0.62);">{{ total }} produit(s)</div>
     <a href="/admin/produit/nouveau" class="btn-add">+ Nouveau produit</a>
   </div>
 
@@ -153,7 +168,7 @@
           <td>{{ p.ville }}{% if p.quartier %}, {{ p.quartier }}{% endif %}</td>
           <td class="prix">{{ p.prix_formate() }}</td>
           <td>{{ p.ordre }}</td>
-          <td style="color:rgba(255,255,255,.4);">👁️ {{ p.vues or 0 }}</td>
+          <td style="color:rgba(255,255,255,0.62);white-space:nowrap;">👁️ {{ p.vues or 0 }}</td>
           <td>
             <button class="toggle-btn {{ 'on' if p.actif else 'off' }}"
                     onclick="toggleProduit({{ p.id }}, this)"
@@ -205,18 +220,6 @@
     </div>
   </div>
   {% endfor %}
-</div>
-
-<!-- SECTION NOTIFICATIONS PUSH -->
-<div style="margin-top:28px;background:#161616;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:20px;">
-  <div style="font-weight:600;font-size:1rem;margin-bottom:14px;color:#E8A020;">🔔 Envoyer une notification push</div>
-  <form method="post" action="/admin/push/envoyer" style="display:flex;flex-direction:column;gap:10px;">
-    <input type="text" name="titre" placeholder="Titre (ex: Nouveau profil 🔥)" value="Nongafo"
-           style="background:#0D0D0D;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px 14px;color:#F5EFE6;font-size:.9rem;outline:none;">
-    <textarea name="corps" rows="2" placeholder="Message à envoyer à tous les abonnés…" required
-              style="background:#0D0D0D;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px 14px;color:#F5EFE6;font-size:.9rem;outline:none;resize:vertical;"></textarea>
-    <button type="submit" style="background:#E8A020;border:none;border-radius:10px;padding:11px 20px;color:#0D0D0D;font-weight:700;font-size:.9rem;cursor:pointer;align-self:flex-start;">Envoyer</button>
-  </form>
 </div>
 
 <script>
