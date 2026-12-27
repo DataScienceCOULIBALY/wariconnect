@@ -49,9 +49,6 @@ if CLOUDINARY_URL:
 
 WHATSAPP_NUMBER  = os.environ.get('WHATSAPP_NUMBER', '22670000000')
 ADMIN_PASSWORD   = os.environ.get('ADMIN_PASSWORD', '')   # vide = connexion admin désactivée
-PUB_TEXTE        = os.environ.get('PUB_TEXTE', '')
-PUB_LIEN         = os.environ.get('PUB_LIEN', '')
-PUB_IMAGE        = os.environ.get('PUB_IMAGE', '')
 
 # ── Notifications Push (VAPID) ───────────────────────────────────────
 VAPID_PUBLIC_KEY  = os.environ.get('VAPID_PUBLIC_KEY',  '').strip()
@@ -73,7 +70,7 @@ OM_OTP_USSD = os.environ.get('OM_OTP_USSD', '*144*4*6*{montant}#')
 db = SQLAlchemy(app)
 
 # Affiché sur chaque profil avec photo, et avant le paiement
-app.jinja_env.globals['MENTION_PHOTO'] = "Photo d'illustration : ce n'est pas la vraie photo de la personne."
+app.jinja_env.globals['MENTION_PHOTO'] = "Photo d'illustration"
 
 # Ce que cherche la personne (facultatif sur chaque profil)
 RELATIONS = {
@@ -121,6 +118,8 @@ class Produit(db.Model):
     # Ne jamais l'envoyer à une page publique avant un paiement confirmé.
     whatsapp_perso= db.Column(db.String(30), nullable=True)
     relation      = db.Column(db.String(20), nullable=True)   # clé de RELATIONS, vide = non précisé
+    # Profil d'exemple : affiché « EXEMPLE », jamais payable
+    exemple       = db.Column(db.Boolean, default=False)
 
     def prix_formate(self):
         return f"{self.prix:,} FCFA".replace(",", " ")
@@ -263,7 +262,8 @@ def accueil():
             for v, q in couples
         ]))
     produits = query.order_by(Produit.ordre.asc(), Produit.cree_le.desc()).limit(100).all()
-    pub = {'texte': PUB_TEXTE, 'lien': PUB_LIEN, 'image': PUB_IMAGE} if PUB_TEXTE else None
+    # Carte « Comment ça marche ? » : seulement sur la liste complète, pas dans une recherche
+    guide = not (type_filtre not in ('', 'tous') or recherche or ville or quartier or relation)
     return render_template('boutique/accueil.html',
                            produits=produits,
                            type_filtre=type_filtre,
@@ -276,7 +276,7 @@ def accueil():
                            relations=RELATIONS,
                            whatsapp_number=WHATSAPP_NUMBER,
                            aide_url=lien_aide("Bonjour ! J'ai besoin d'aide sur Nongafo."),
-                           pub=pub,
+                           guide=guide,
                            om_active=OM_ACTIVE,
                            om_otp_ussd=OM_OTP_USSD,
                            vapid_public_key=VAPID_PUBLIC_KEY)
@@ -291,7 +291,7 @@ def detail_produit(pk):
         f"📍 {produit.quartier or ''}, {produit.ville}\n"
         f"💰 Montant : {produit.prix_formate()}\n"
         f"Paiement : Orange Money ou Moov Money\n"
-        f"Merci de me donner le numéro de dépôt."
+        f"Peux-tu m'aider ?"
     )
     whatsapp_url = lien_aide(message)
     similaires = Produit.query.filter_by(actif=True, type=produit.type).filter(Produit.id != pk).limit(4).all()
@@ -299,6 +299,7 @@ def detail_produit(pk):
                            produit=produit,
                            whatsapp_url=whatsapp_url,
                            whatsapp_number=WHATSAPP_NUMBER,
+                           om_active=OM_ACTIVE,
                            similaires=similaires)
 
 @app.route('/photo/<int:pk>/<int:n>')
@@ -436,6 +437,8 @@ def paiement_initier():
     profil = Produit.query.filter_by(id=profil_id, actif=True).first()
     if not profil:
         return jsonify({'error': 'Profil introuvable'}), 404
+    if profil.exemple:
+        return jsonify({'error': "C'est un profil d'exemple : on ne peut pas payer."}), 403
 
     token    = secrets.token_urlsafe(32)
     paiement = Paiement(profil_id=profil.id, numero=numero,
@@ -656,6 +659,7 @@ def admin_nouveau():
             cree_le        = datetime.utcnow(),
             whatsapp_perso = numero_formulaire(),
             relation       = relation_formulaire(),
+            exemple        = request.form.get('exemple') == 'on',
         )
         db.session.add(produit)
         db.session.commit()
@@ -680,6 +684,7 @@ def admin_modifier(pk):
         produit.ordre          = int(request.form.get('ordre', 0))
         produit.whatsapp_perso = numero_formulaire(produit.whatsapp_perso)
         produit.relation       = relation_formulaire()
+        produit.exemple        = request.form.get('exemple') == 'on'
         db.session.commit()
         flash('success|Produit modifié avec succès !')
         return redirect(url_for('admin_dashboard'))
@@ -733,6 +738,11 @@ def migrate_db():
                 pass
             try:
                 conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS relation VARCHAR(20)'))
+                conn.commit()
+            except Exception:
+                pass
+            try:
+                conn.execute(text('ALTER TABLE boutique_produit ADD COLUMN IF NOT EXISTS exemple BOOLEAN DEFAULT FALSE'))
                 conn.commit()
             except Exception:
                 pass

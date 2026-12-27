@@ -185,6 +185,7 @@ header {
 .badge-personne { background: #c0392b; color: #fff; }
 .badge-whatsapp { background: #25D366; color: #fff; }
 .badge-telegram { background: #0088CC; color: #fff; }
+.badge-exemple { background: var(--or); color: var(--noir); }
 
 .badge-new {
   position: absolute;
@@ -294,6 +295,7 @@ header {
   transition: all 0.18s;
   flex-shrink: 0;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .btn-pass { border-color: var(--rouge); color: var(--rouge); }
 .btn-pass:active { background: var(--rouge); color: #fff; transform: scale(0.92); }
@@ -684,16 +686,20 @@ header {
   text-align: center;
   background: linear-gradient(135deg, rgba(232,160,32,0.12), rgba(192,57,43,0.08));
 }
-.pub-icon { font-size: 3rem; }
-.pub-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 2px; color: rgba(255,255,255,0.62); }
-.pub-texte { font-size: 1.05rem; line-height: 1.55; color: var(--texte); }
-.pub-num   { font-size: 1.11rem; font-weight: 700; color: var(--or); }
-.pub-cta   { padding: 12px 28px; background: var(--or); border-radius: 50px; color: var(--noir); font-weight: 700; font-size: 1rem; cursor: pointer; border: none; font-family: 'DM Sans',sans-serif; }
+.guide-titre { font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 900; color: var(--or); }
+.guide-etapes { display: grid; gap: 12px; list-style: none; text-align: left; font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+.guide-etapes li { display: flex; align-items: center; gap: 12px; }
+.guide-etapes span { flex-shrink: 0; width: 1.6em; font-size: 1.4rem; text-align: center; }
+.guide-aide { padding: 6px; color: #25D366; font-size: 1rem; }
+@media (max-height: 700px) { .card-pub-inner { gap: 8px; padding: 14px 16px; } .guide-titre { font-size: 1.25rem; } .guide-intro { display: none; } .guide-etapes { gap: 5px; font-size: 1rem; } .guide-etapes span { font-size: 1.1rem; } }
+@media (max-width: 340px) and (max-height: 620px) { .card-pub-inner { gap: 6px; padding: 10px 14px; } .guide-etapes { gap: 3px; font-size: 0.93rem; } .card-pub-inner .guide-aide { display: none; } }
 
 .label-champ { display: block; margin-bottom: 6px; font-size: 1rem; font-weight: 600; }
 .lien-aide { display: block; margin: 14px 0 4px; padding: 8px; text-align: center; font-size: 1rem; color: #25D366; }
-.mention-photo { margin-top: 8px; font-size: 0.96rem; line-height: 1.35; color: rgba(255,255,255,0.85); }
-.mention-paiement { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); font-size: 1.02rem; text-align: center; }
+/* Petite étiquette posée sur la photo : ne prend aucune place dans le texte */
+.mention-photo { position: absolute; z-index: 2; top: 54px; right: 16px; padding: 3px 9px; border-radius: 50px; background: rgba(0,0,0,0.6); font-size: 0.78rem; color: rgba(255,255,255,0.92); pointer-events: none; }
+#modalImgZone { position: relative; }
+#modalImgZone .mention-photo { top: auto; bottom: 10px; right: 10px; }
 
 /* ACCROCHE + TYPE DE RELATION */
 .accroche { width: 100%; padding: 12px 16px 8px; text-align: center; }
@@ -838,7 +844,6 @@ header {
   .card-desc { display: none; }
   .card-name { font-size: 1.4rem; margin-bottom: 2px; }
   .card-info { padding-top: 12px; padding-bottom: 14px; }
-  .card-info .mention-photo { font-size: 0.85rem; margin-top: 4px; }
 }
 </style>
 </head>
@@ -967,8 +972,8 @@ header {
       <div class="modal-name" id="modalNom"></div>
       <div class="modal-loc"  id="modalLoc"></div>
       <div class="modal-desc" id="modalDesc" style="display:none"></div>
-      <div class="mention-photo mention-paiement" id="modalMention">ℹ️ {{ MENTION_PHOTO }}</div>
-      <div class="modal-price-box">
+      <div id="zoneExemple" style="display:none;margin-bottom:16px;padding:14px;border:1px solid var(--or);border-radius:12px;font-size:1.05rem;line-height:1.45;text-align:center;">Ceci est un <strong>profil d'exemple</strong>, pas une vraie personne. Il n'y a rien à payer.</div>
+      <div class="modal-price-box" id="zonePrix">
         <div class="modal-price-label">Frais d'accès</div>
         <div class="modal-price-val" id="modalPrix"></div>
       </div>
@@ -1056,30 +1061,22 @@ const profiles = [
     type: {{ p.type|tojson }},
     relation: {{ relations.get(p.relation, '')|tojson }},
     isNew: {{ p.est_nouveau()|tojson }},
+    exemple: {{ (p.exemple or False)|tojson }},
   }{% if not loop.last %},{% endif %}
   {% endfor %}
-  {% if pub and produits %}
-  ,{
-    id: 0,
-    nom: "Info importante",
-    ville: "", quartier: "",
-    prix: "3 000 FCFA",
-    desc: {{ pub.texte|tojson }},
-    photos: {% if pub.image %}[{{ pub.image|tojson }}]{% else %}[]{% endif %},
-    type: "pub",
-    isNew: false,
-    pubLien: {{ (pub.lien or '')|tojson }},
-  }
+  {% if guide and produits %}
+  ,{ id: 0, nom: "Comment ça marche ?", ville: "", quartier: "", prix: "", photos: [], type: "pub", isNew: false }
   {% endif %}
 ];
 
-// Insert pub card at position 3 if it exists
+// Carte « Comment ça marche ? » : en premier à la 1re visite, puis en 4e place
 (function() {
-  const pubIdx = profiles.findIndex(p => p.type === 'pub');
-  if (pubIdx > 3) {
-    const [pub] = profiles.splice(pubIdx, 1);
-    profiles.splice(3, 0, pub);
-  }
+  const i = profiles.findIndex(p => p.type === 'pub');
+  if (i < 0) return;
+  const [guide] = profiles.splice(i, 1);
+  let vu = false;
+  try { vu = localStorage.getItem('guideVu') === '1'; localStorage.setItem('guideVu', '1'); } catch (_) {}
+  profiles.splice(vu ? 3 : 0, 0, guide);
 })();
 
 let current = 0;
@@ -1164,11 +1161,15 @@ function buildCard(p, depthClass) {
   if (p.type === 'pub') {
     card.innerHTML = `
       <div class="card-pub-inner">
-        <div class="pub-icon">💰</div>
-        <div class="pub-label">Info importante</div>
-        <div class="pub-texte">${p.desc || 'FRAIS de mise en contact : 3000 FCFA'}</div>
-        <div class="pub-num">📞 +226 67868282</div>
-        ${p.pubLien ? `<a href="${p.pubLien}" target="_blank" class="pub-cta" onclick="event.stopPropagation()">Contacter maintenant</a>` : ''}
+        <div class="guide-titre">Bienvenue sur Nongafo !</div>
+        <p class="guide-intro">Ici, tu trouves des personnes à rencontrer près de chez toi.</p>
+        <ul class="guide-etapes">
+          <li><span>👀</span>Fais défiler les profils.</li>
+          <li><span>❤️</span>Un profil te plaît ? Clique sur le cœur.</li>
+          <li><span>📱</span>Paie avec Orange Money ou Moov Money.</li>
+          <li><span>📞</span>Son numéro s'affiche : appelle ou écris.</li>
+        </ul>
+        <a href="{{ aide_url }}" target="_blank" class="guide-aide">Un problème ? Écris-nous</a>
       </div>
       <div class="stamp stamp-oui">❤️ OUI</div>
       <div class="stamp stamp-non">✕ NON</div>`;
@@ -1184,7 +1185,9 @@ function buildCard(p, depthClass) {
       inner += `<div class="card-placeholder"><div>${emoji(p.type)}</div>${p.type !== 'personne' ? `<div class="type-name">${p.nom}</div>` : ''}</div>`;
     }
     inner += `<div class="card-overlay"></div>`;
-    inner += `<span class="card-type-badge badge-${p.type}">${emoji(p.type)} ${p.type}</span>`;
+    inner += p.exemple ? `<span class="card-type-badge badge-exemple">Exemple</span>`
+                       : `<span class="card-type-badge badge-${p.type}">${emoji(p.type)} ${p.type}</span>`;
+    if (p.photos && p.photos.length) inner += `<span class="mention-photo">${MENTION_PHOTO}</span>`;
     if (p.isNew) inner += `<span class="badge-new">✨ NOUVEAU</span>`;
     inner += `
       <div class="stamp stamp-oui">❤️ OUI</div>
@@ -1194,8 +1197,7 @@ function buildCard(p, depthClass) {
         <div class="card-location">📍 ${p.quartier ? p.quartier + ', ' : ''}${p.ville}</div>
         ${p.relation ? `<div class="card-relation">${p.relation}</div>` : ''}
         ${p.desc ? `<div class="card-desc">${p.desc}</div>` : ''}
-        <div class="card-price">${p.prix}</div>
-        ${p.photos && p.photos.length ? `<div class="mention-photo">${MENTION_PHOTO}</div>` : ''}
+        <div class="card-price">${p.exemple ? "Profil d'exemple" : p.prix}</div>
       </div>`;
     card.innerHTML = inner;
   }
@@ -1205,7 +1207,7 @@ function buildCard(p, depthClass) {
 }
 
 function renderStack() {
-  stack.querySelectorAll('.swipe-card').forEach(c => c.remove());
+  if (profiles.length) stack.innerHTML = '';   // enlève aussi le message de fin
   const remaining = profiles.length - current;
 
   if (!profiles.length) return;   // le message « Aucun profil » du serveur reste affiché
@@ -1214,7 +1216,7 @@ function renderStack() {
   counter.textContent = `${current + 1} / ${profiles.length}`;
 
   const btnRewind = document.getElementById('btnRewind');
-  if (btnRewind) btnRewind.disabled = current <= 0;
+  if (btnRewind) btnRewind.disabled = profiles.length < 2;
 
   const count = Math.min(3, remaining);
   for (let i = count - 1; i >= 0; i--) {
@@ -1224,8 +1226,14 @@ function renderStack() {
 }
 
 function rewind() {
-  if (animating || current <= 0) return;
-  current--;
+  if (profiles.length < 2) return;
+  if (animating) {
+    // La carte est en train de partir : on l'annule, elle revient tout de suite
+    clearTimeout(volFin); clearTimeout(volModal);
+    animating = false;
+  } else {
+    current = (current > 0 ? current : profiles.length) - 1;   // au premier profil, on repart du dernier
+  }
   renderStack();
   resetAutoTimer();
 }
@@ -1293,6 +1301,17 @@ function addDragEvents(card, p) {
   window.addEventListener('mouseup',   e => { if (Date.now() - lastTouch < 600) return; onEnd(); });
 }
 
+let volFin = null, volModal = null;
+
+// Termine tout de suite l'animation en cours, pour qu'un clic rapide ne soit jamais perdu
+function finirVol() {
+  if (!animating) return;
+  clearTimeout(volFin);
+  current++;
+  animating = false;
+  renderStack();
+}
+
 function fly(direction, card, p, auto = false) {
   animating = true;
   const duration = auto ? 0.8 : 0.42;
@@ -1302,28 +1321,27 @@ function fly(direction, card, p, auto = false) {
     card.style.transform = `translateX(160%) rotate(${rotate}deg)`;
     card.querySelector('.stamp-oui').style.opacity = 1;
     showMatchAnimation();
-    setTimeout(() => showModal(p), duration * 400);
+    volModal = setTimeout(() => showModal(p), duration * 400);
   } else {
     card.style.transform = `translateX(-160%) rotate(-${rotate}deg)`;
     if (!auto) card.querySelector('.stamp-non').style.opacity = 1;
     if (p && p.id) fetch(`/vue/${p.id}`, { method: 'POST' }).catch(() => {});
   }
   card.style.opacity = '0';
-  setTimeout(() => {
-    current++;
-    animating = false;
-    renderStack();
-  }, duration * 1000);
+  volFin = setTimeout(finirVol, duration * 1000);
 }
 
 function swipeRight() {
-  if (animating || current >= profiles.length) return;
+  finirVol();
+  if (current >= profiles.length) return;
   const card = stack.querySelector('.card-depth-0');
-  if (card) fly('right', card, profiles[current]);
+  // La carte « Comment ça marche ? » n'est pas une personne : on passe à la suite
+  if (card) fly(profiles[current].type === 'pub' ? 'left' : 'right', card, profiles[current]);
 }
 
 function swipeLeft() {
-  if (animating || current >= profiles.length) return;
+  finirVol();
+  if (current >= profiles.length) return;
   const card = stack.querySelector('.card-depth-0');
   if (card) fly('left', card, profiles[current]);
 }
@@ -1338,18 +1356,19 @@ function showModal(p) {
 
   // Basculer entre mode API et mode USSD
   const omActive = {{ 'true' if om_active else 'false' }};
-  document.getElementById('zoneAPI').style.display  = omActive ? 'block' : 'none';
-  document.getElementById('zoneUSSD').style.display = omActive ? 'none'  : 'block';
+  document.getElementById('zoneAPI').style.display  = omActive && !p.exemple ? 'block' : 'none';
+  document.getElementById('zoneUSSD').style.display = omActive || p.exemple ? 'none' : 'block';
+  document.getElementById('zonePrix').style.display = p.exemple ? 'none' : '';
+  document.getElementById('zoneExemple').style.display = p.exemple ? 'block' : 'none';
   if (omActive) resetZoneAPI();
 
   const descEl = document.getElementById('modalDesc');
   if (p.desc) { descEl.textContent = p.desc; descEl.style.display = 'block'; }
   else { descEl.style.display = 'none'; }
 
-  document.getElementById('modalMention').style.display = p.photos && p.photos.length ? '' : 'none';
   const imgZone = document.getElementById('modalImgZone');
   if (p.photos && p.photos.length > 0) {
-    imgZone.innerHTML = `<img src="${p.photos[0]}" class="modal-img" alt="${p.nom}">`;
+    imgZone.innerHTML = `<img src="${p.photos[0]}" class="modal-img" alt="${p.nom}"><span class="mention-photo">${MENTION_PHOTO}</span>`;
   } else {
     imgZone.innerHTML = `<div class="modal-img-placeholder">${emoji(p.type)}</div>`;
   }
@@ -1417,13 +1436,16 @@ async function lancerPaiementAPI() {
     document.getElementById('inputNumero').style.borderColor = 'var(--rouge)';
     return;
   }
-  const otp = document.getElementById('inputOTP').value.trim();
-  if (reseauChoisi === 'orange_bf' && otp.length < 4) {
+  const errEl = document.getElementById('msgErreurPaiement');
+  const otp = document.getElementById('inputOTP').value.replace(/\D/g, '');
+  if (reseauChoisi === 'orange_bf' && otp.length < 6) {
     document.getElementById('inputOTP').style.borderColor = 'var(--rouge)';
+    errEl.textContent = 'Le code reçu par SMS a 6 chiffres. Vérifie-le.';
+    errEl.style.display = 'block';
     return;
   }
+  document.getElementById('inputOTP').style.borderColor = '';
   const p = currentProfil;
-  const errEl = document.getElementById('msgErreurPaiement');
   errEl.style.display = 'none';
   document.getElementById('zoneSaisie').style.display = 'none';
   document.getElementById('zoneAttente').style.display = 'block';
@@ -1518,6 +1540,7 @@ renderStack();
 // ── DÉFILEMENT AUTOMATIQUE ─────────────────────────────────
 const AUTO_DELAY = 6000; // 6 secondes entre chaque carte
 let autoTimer = null;
+let guideAttendu = false;   // laisse plus de temps pour lire « Comment ça marche ? »
 
 function resetAutoTimer() {
   clearTimeout(autoTimer);
@@ -1525,7 +1548,9 @@ function resetAutoTimer() {
     const modalOuvert  = document.getElementById('modalContact').classList.contains('open');
     const filtresOuvert = document.getElementById('filterOverlay').classList.contains('open');
     const lieuxOuvert   = document.getElementById('lieux').classList.contains('open');
-    if (!modalOuvert && !filtresOuvert && !lieuxOuvert && !animating && current < profiles.length) {
+    if (!guideAttendu && !animating && profiles[current]?.type === 'pub') {
+      guideAttendu = true;
+    } else if (!modalOuvert && !filtresOuvert && !lieuxOuvert && !animating && current < profiles.length) {
       const card = document.querySelector('.card-depth-0');
       if (card) fly('left', card, profiles[current], true);
     }

@@ -293,6 +293,18 @@
           </div>
         </div>
 
+        <div class="field full">
+          <label>Profil d'exemple</label>
+          <div class="switch-row">
+            <label class="switch">
+              <input type="checkbox" name="exemple" {% if produit and produit.exemple %}checked{% endif %}>
+              <span class="slider"></span>
+            </label>
+            <span class="switch-label">Pas une vraie personne</span>
+          </div>
+          <div class="hint">Allumé : le site écrit « Exemple » et personne ne peut payer.<br>Éteins-le quand tu as mis les vraies informations et le vrai numéro.</div>
+        </div>
+
       </div>
 
       <div class="btn-row">

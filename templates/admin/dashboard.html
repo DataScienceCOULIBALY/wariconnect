@@ -166,7 +166,7 @@
         {% for p in produits %}
         <tr>
           <td><span class="badge badge-{{ p.type }}">{{ p.emoji() }} {{ p.type }}</span></td>
-          <td><strong>{{ p.nom }}</strong><div class="numero-ligne">📞 {% if p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<a href="/admin/produit/{{ p.id }}/modifier" class="sans-numero">⚠️ À ajouter</a>{% endif %}</div></td>
+          <td><strong>{{ p.nom }}</strong><div class="numero-ligne">📞 {% if p.exemple %}<span style="color:#E8A020;font-weight:600;">Profil d'exemple</span>{% elif p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<a href="/admin/produit/{{ p.id }}/modifier" class="sans-numero">⚠️ À ajouter</a>{% endif %}</div></td>
           <td>{{ p.ville }}{% if p.quartier %}, {{ p.quartier }}{% endif %}</td>
           <td class="prix">{{ p.prix_formate() }}</td>
           <td>{{ p.ordre }}</td>
@@ -206,7 +206,7 @@
           &nbsp;📍 {{ p.ville }}{% if p.quartier %}, {{ p.quartier }}{% endif %}
           &nbsp;👁️ {{ p.vues or 0 }}
         </div>
-        <div class="prod-card-meta">📞 {% if p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<span class="sans-numero">Numéro à ajouter</span>{% endif %}</div>
+        <div class="prod-card-meta">📞 {% if p.exemple %}<span style="color:#E8A020;font-weight:600;">Profil d'exemple</span>{% elif p.whatsapp_perso %}{{ p.numero_formate() }}{% else %}<span class="sans-numero">Numéro à ajouter</span>{% endif %}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
         <span class="prod-card-prix">{{ p.prix_formate() }}</span>
