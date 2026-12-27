@@ -507,14 +507,22 @@ def contact_paye(token):
 def paiement_webhook():
     # Signature SasPay obligatoire : sans elle, n'importe qui pourrait « confirmer » un paiement
     corps = request.get_data()
+    evt   = request.get_json(silent=True)
+    evt   = evt if isinstance(evt, dict) else {}
+    event = str(evt.get('event') or '')
+    data  = evt.get('data')
+    data  = data if isinstance(data, dict) else {}
     if not saspay.signature_valide(corps,
                                    request.headers.get('X-Webhook-Signature', ''),
                                    request.headers.get('X-Webhook-Timestamp', '')):
+        # SasPay teste l'adresse avant de donner le secret : on répond 200 à ce test,
+        # mais sans signature valable on ne traite RIEN.
+        app.logger.warning('Webhook SasPay sans signature valable : event=%r, signature=%s, secret=%s', event[:40],
+                           'X-Webhook-Signature' in request.headers, bool(saspay.SASPAY_WEBHOOK_SECRET))
+        if not saspay.SASPAY_WEBHOOK_SECRET or not event.startswith('transaction.'):
+            return jsonify({'ok': True, 'ignore': 'non signé'})
         abort(403)
 
-    evt   = request.get_json(silent=True) or {}
-    event = evt.get('event', '')
-    data  = evt.get('data') or {}
     if event == 'webhook.test':
         return jsonify({'ok': True})
     if not event.startswith('transaction.'):
