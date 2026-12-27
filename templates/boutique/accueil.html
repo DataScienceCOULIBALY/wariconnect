@@ -64,6 +64,7 @@ header {
   border-bottom: 1px solid rgba(232,160,32,0.12);
 }
 .logo {
+  white-space: nowrap;
   font-family: 'Playfair Display', serif;
   font-size: 1.6rem;
   font-weight: 900;
@@ -839,7 +840,8 @@ header {
   }
   .btn-action { width: 56px; height: 56px; }
 }
-@media (max-width: 340px) { .logo { font-size: 1.4rem; } }
+@media (max-width: 385px) { .logo { font-size: 1.4rem; } }
+@media (max-width: 340px) { .logo { font-size: 1.1rem; } }
 /* Très petit téléphone : le nom doit rester visible sur la carte */
 @media (orientation: portrait) and (max-height: 620px) {
   .card-desc { display: none; }
@@ -851,7 +853,7 @@ header {
 <body>
 
 <header>
-  <div class="logo">Nonga<span>fo</span></div>
+  <div class="logo"><img src="/static/logo-coeur.svg" alt="" style="height:1.05em;width:auto;vertical-align:-.16em;margin-right:.26em;">Nonga<span>fo</span></div>
   <div style="display:flex;align-items:center;gap:6px;">
   <button class="btn-filter" onclick="ouvrirFiltres()">
     ⚙️
