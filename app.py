@@ -446,18 +446,40 @@ def paiement_initier():
     try:
         res = saspay.creer_paiement(profil.prix, numero, reseau, reference=token,
                                     description=f'Nongafo - acces profil {profil.id}',
-                                    otp=otp or None)
+                                    otp=otp or None,
+                                    retour=url_for('contact_paye', token=token, _external=True, _scheme='https'))
     except Exception as e:
         paiement.statut = 'echec'
         db.session.commit()
-        app.logger.warning('SasPay initier: %s', e)
-        msg = str(e) if isinstance(e, saspay.SasPayErreur) else 'Service de paiement indisponible'
+        app.logger.warning('SasPay initier (%s, %s FCFA): [%s] %s', reseau, profil.prix, getattr(e, 'code', ''), e)
+        msg = saspay.message_client(e) if isinstance(e, saspay.SasPayErreur) else 'Service de paiement indisponible'
         return jsonify({'error': msg}), 502
 
     paiement.om_ref = str(res.get('id') or '')
     _appliquer_statut(paiement, res.get('status'))
     db.session.commit()
-    return jsonify({'token': token, 'statut': paiement.statut, 'om_active': True})
+    # Certains opérateurs font payer sur leur propre page : le client doit y aller
+    page = str(res.get('checkout_url') or '')
+    return jsonify({'token': token, 'statut': paiement.statut, 'om_active': True,
+                    'redirection': page if page.startswith('https://') else ''})
+
+
+@app.route('/paiement/reseaux')
+def paiement_reseaux():
+    """Opérateurs disponibles d'après SasPay (aucun tarif ni secret renvoyé)."""
+    if not OM_ACTIVE:
+        return jsonify({'error': 'Paiement en ligne non disponible'}), 503
+    try:
+        reseaux = saspay.reseaux_burkina()
+    except Exception as e:
+        app.logger.warning('SasPay reseaux: [%s] %s', getattr(e, 'code', ''), e)
+        return jsonify({'error': 'Indisponible'}), 502
+    app.logger.warning('SasPay reseaux BF: %s', reseaux)
+    rep = jsonify({'reel': saspay.SASPAY_SECRET_KEY.startswith('sk_live_'),
+                   'reseaux': {k: {'disponible': bool(v.get('available')), 'code_requis': bool(v.get('otp_required')),
+                                   'consigne': v.get('otp_instructions') or ''} for k, v in reseaux.items()}})
+    rep.headers['Cache-Control'] = 'public, s-maxage=300'
+    return rep
 
 
 @app.route('/paiement/statut/<token>')

@@ -690,6 +690,7 @@ header {
 .pub-num   { font-size: 1.11rem; font-weight: 700; color: var(--or); }
 .pub-cta   { padding: 12px 28px; background: var(--or); border-radius: 50px; color: var(--noir); font-weight: 700; font-size: 1rem; cursor: pointer; border: none; font-family: 'DM Sans',sans-serif; }
 
+.label-champ { display: block; margin-bottom: 6px; font-size: 1rem; font-weight: 600; }
 .lien-aide { display: block; margin: 14px 0 4px; padding: 8px; text-align: center; font-size: 1rem; color: #25D366; }
 .mention-photo { margin-top: 8px; font-size: 0.96rem; line-height: 1.35; color: rgba(255,255,255,0.85); }
 .mention-paiement { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.08); font-size: 1.02rem; text-align: center; }
@@ -699,8 +700,7 @@ header {
 .accroche h1 { font-family: 'Playfair Display', serif; font-size: 1.45rem; font-weight: 900; line-height: 1.2; text-wrap: balance; }
 .accroche p { margin-top: 4px; font-size: 1.05rem; color: rgba(255,255,255,0.75); }
 .accroche button { background: none; border: none; padding: 4px 0; font: inherit; font-weight: 700; color: var(--or); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.choix { display: flex; gap: 8px; max-width: 100%; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; flex-shrink: 0; }
-.choix::-webkit-scrollbar { display: none; }
+.choix { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; padding: 2px 12px; flex-shrink: 0; }
 .choix a { flex-shrink: 0; padding: 8px 14px; border: 1.5px solid rgba(255,255,255,0.25); border-radius: 50px; color: var(--texte); font-size: 1.02rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .choix a:hover { border-color: var(--or); }
 .choix a.active { background: var(--or); border-color: var(--or); color: var(--noir); }
@@ -754,7 +754,8 @@ header {
 .lieux a.active { background: var(--or); color: var(--noir); font-weight: 700; }
 .lieux a.active .nb { color: var(--noir); }
 .lieux-fond { display: none; }
-.btn-lieux { display: none; }
+.btn-lieux, .btn-lieux .court { display: none; }
+.nom-ville { overflow: hidden; text-overflow: ellipsis; }
 
 @media (min-width: 900px) {
   .main { left: 250px; }
@@ -784,6 +785,20 @@ header {
   .lieux-close { display: block; }
 }
 
+/* Téléphone : tous les choix visibles sur 2 lignes, sans défiler */
+@media (max-width: 599px) {
+  .accroche { padding: 8px 12px 6px; }
+  .accroche .question { display: none; }
+  .choix { gap: 7px 6px; padding: 2px 8px; }
+  .choix a, .btn-lieux { flex: 1 0 auto; justify-content: center; text-align: center; padding: 8px 9px; font-size: 1rem; }
+  .btn-lieux { order: 9; flex: 99 1 0; min-width: 84px; gap: 4px; }
+  .btn-lieux .long { display: none; }
+  .btn-lieux .court { display: inline; }
+}
+@media (max-width: 459px) { .choix .emo { display: none; } }
+@media (max-width: 374px) { .choix a, .btn-lieux { padding: 8px 7px; font-size: 0.94rem; } }
+@media (max-width: 339px) { .choix { gap: 7px 4px; padding: 2px 4px; } .choix a, .btn-lieux { padding: 8px 5px; font-size: 0.88rem; } .btn-lieux { min-width: 74px; gap: 2px; } }
+
 @media (max-width: 420px) {
   .card-name { font-size: 1.9rem; }
   .card-location { font-size: 1.11rem; }
@@ -798,7 +813,11 @@ header {
 @media (max-height: 480px) and (orientation: landscape) {
   .accroche, .card-desc { display: none; }
   .main { padding-top: 62px; padding-right: 84px; }
-  .choix { padding-top: 0; }
+  .choix { padding-top: 0; gap: 6px; }
+  .choix .emo { display: none; }
+  .choix a, .btn-lieux { padding: 7px 8px; font-size: 0.9rem; }
+  .btn-lieux .long { display: none; }
+  .btn-lieux .court { display: inline; }
   .swipe-area { padding-bottom: 14px; }
   .card-info { padding: 14px 18px; }
   .card-name { font-size: 1.5rem; }
@@ -865,13 +884,13 @@ header {
 <div class="main">
   <div class="accroche">
     <h1>Dure journée ? <span style="white-space:nowrap">Finis-la</span> en bonne compagnie.</h1>
-    {% if produits %}<p>Un profil te plaît ? <button onclick="swipeRight()">Clique sur ❤️ pour avoir son contact</button></p>{% endif %}
+    {% if produits %}<p><span class="question">Un profil te plaît ? </span><button onclick="swipeRight()">Clique sur ❤️ pour avoir son contact</button></p>{% endif %}
   </div>
   <div class="choix">
-    <button class="btn-lieux" onclick="ouvrirLieux()">📍 {{ lieu.nom or 'Choisir une ville' }} ▾</button>
+    <button class="btn-lieux" onclick="ouvrirLieux()"><span>📍</span><span class="nom-ville">{% if lieu.nom %}{{ lieu.nom }}{% else %}<span class="long">Choisir une ville</span><span class="court">Ville</span>{% endif %}</span><span class="long">▾</span></button>
     <a href="{{ url_for('accueil', **dict(filtres, relation=None)) }}" class="{% if not relation %}active{% endif %}">Tout</a>
     {% for k, nom in relations.items() %}
-    <a href="{{ url_for('accueil', **dict(filtres, relation=k)) }}" class="{% if relation == k %}active{% endif %}">{{ nom }}</a>
+    <a href="{{ url_for('accueil', **dict(filtres, relation=k)) }}" class="{% if relation == k %}active{% endif %}"><span class="emo">{{ nom.split(' ', 1)[0] }} </span>{{ nom.split(' ', 1)[1] }}</a>
     {% endfor %}
   </div>
   <div class="swipe-area">
@@ -961,14 +980,15 @@ header {
           <button type="button" id="optOrange" onclick="choisirReseau('orange_bf')" class="pm-badge pm-orange" style="flex:1;border:2px solid var(--or);cursor:pointer;">🟠 Orange Money</button>
           <button type="button" id="optMoov" onclick="choisirReseau('moov_bf')" class="pm-badge pm-moov" style="flex:1;border:2px solid transparent;cursor:pointer;opacity:.6;">🔵 Moov Money</button>
         </div>
-        <div style="font-size:0.9rem;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.62);margin-bottom:10px;" id="labelNumero">Ton numéro Orange Money</div>
         <div id="zoneOTP" style="margin-bottom:12px;">
           <div style="font-size:0.97rem;color:rgba(255,255,255,.7);line-height:1.5;margin-bottom:8px;">
-            ① Compose <a id="lienOTP" href="#" style="color:var(--or);font-weight:700;"></a> pour recevoir ton code de paiement Orange.<br>② Saisis ton numéro et le code ci-dessous.
+            ① Compose <a id="lienOTP" href="#" style="color:var(--or);font-weight:700;"></a> sur ton téléphone. Tu reçois un code par SMS.<br>② Remplis les deux cases.
           </div>
-          <input id="inputOTP" type="tel" inputmode="numeric" placeholder="Code OTP reçu par SMS"
+          <label for="inputOTP" class="label-champ">Code reçu par SMS</label>
+          <input id="inputOTP" type="tel" inputmode="numeric" placeholder="ex: 123456" autocomplete="one-time-code" maxlength="10"
             style="width:100%;box-sizing:border-box;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1.11rem;font-family:'DM Sans',sans-serif;outline:none;">
         </div>
+        <label for="inputNumero" class="label-champ" id="labelNumero">Ton numéro Orange Money</label>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
           <input id="inputNumero" type="tel" placeholder="ex: 70000000"
             style="flex:1;min-width:0;padding:13px 16px;background:rgba(255,255,255,.08);border:1.5px solid rgba(232,160,32,.4);border-radius:12px;color:#fff;font-size:1.11rem;font-family:'DM Sans',sans-serif;outline:none;">
@@ -1424,7 +1444,7 @@ async function lancerPaiementAPI() {
     }
 
     // La page du client attend la confirmation, puis affiche le numéro
-    location.href = `/contact/${data.token}`;
+    location.href = data.redirection || `/contact/${data.token}`;
   } catch (_) { afficherEchecPaiement(); }
 }
 
@@ -1494,8 +1514,6 @@ renderStack();
   if (i >= 0) { history.replaceState(null, '', location.pathname + location.search); current = i; renderStack(); showModal(profiles[i]); }
 }
 
-// Sur téléphone, amène le type de relation choisi à l'écran
-{% if relation %}document.querySelector('.choix a.active').scrollIntoView({inline: 'center', block: 'nearest'});{% endif %}
 
 // ── DÉFILEMENT AUTOMATIQUE ─────────────────────────────────
 const AUTO_DELAY = 6000; // 6 secondes entre chaque carte

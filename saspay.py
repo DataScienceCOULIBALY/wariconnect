@@ -44,10 +44,40 @@ def _data(resp):
         body = resp.json()
     except ValueError:
         body = {}
+    if not isinstance(body, dict):
+        body = {}
     if resp.status_code >= 400 or body.get('success') is False:
-        raise SasPayErreur(body.get('message') or f'Erreur SasPay {resp.status_code}',
-                           body.get('code', ''))
+        # {"error": {"message", "code"}} (métier) ou {"error": {"champ": ["message"]}} (validation)
+        err = body.get('error') if isinstance(body.get('error'), dict) else body
+        message, code = err.get('message'), err.get('code')
+        if not message:
+            message = '; '.join(f'{k}: {v}' for k, v in err.items() if k not in ('success', 'code'))
+        raise SasPayErreur(str(message or f'Erreur SasPay {resp.status_code}')[:500],
+                           str(code or resp.status_code))
     return body.get('data', body)
+
+
+# Ce que le client lit à l'écran ; le message exact de SasPay va dans les journaux
+MESSAGES_CLIENT = {
+    'prepayment_otp_missing': "Le code reçu par SMS manque ou n'est plus valable. Demande un nouveau code et réessaie.",
+    'invalid_customer': 'Vérifie ton numéro de téléphone et réessaie.',
+    'no_route_available': "Ce moyen de paiement n'est pas disponible pour le moment. Essaie l'autre opérateur ou écris-nous.",
+    'invalid_method': "Ce moyen de paiement n'est pas disponible pour le moment. Essaie l'autre opérateur ou écris-nous.",
+}
+
+
+def message_client(erreur):
+    return MESSAGES_CLIENT.get(erreur.code, "Le paiement n'a pas pu démarrer. Réessaie ou écris-nous sur WhatsApp.")
+
+
+def reseaux_burkina():
+    """Disponibilité de l'encaissement par réseau au Burkina, selon SasPay."""
+    resp = requests.get(f'{SASPAY_API_URL}/pricing/my-rates/', headers=_headers(), timeout=20)
+    data = _data(resp)
+    if isinstance(data, dict):
+        data = data.get('results') or data.get('rates') or []
+    return {r.get('network_code'): (r.get('payin') or {}) for r in data
+            if isinstance(r, dict) and r.get('country_code') == 'BF'}
 
 
 def normaliser_numero(numero):
@@ -58,7 +88,7 @@ def normaliser_numero(numero):
     return '+' + chiffres
 
 
-def creer_paiement(montant, numero, reseau, reference, description, otp=None):
+def creer_paiement(montant, numero, reseau, reference, description, otp=None, retour=None):
     """Pousse la demande de paiement sur le téléphone du client. Renvoie data (id, status...)."""
     payload = {
         'amount': f'{int(montant)}.00',
@@ -76,6 +106,8 @@ def creer_paiement(montant, numero, reseau, reference, description, otp=None):
     }
     if otp:
         payload['otp'] = otp
+    if retour:
+        payload['return_url'] = retour
     resp = requests.post(f'{SASPAY_API_URL}/payments/softpay/', json=payload,
                          headers=_headers(reference), timeout=30)
     return _data(resp)
