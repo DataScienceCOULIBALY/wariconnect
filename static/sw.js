@@ -11,7 +11,7 @@ self.addEventListener('push', e => {
   e.waitUntil(
     self.registration.showNotification(data.titre, {
       body: data.corps,
-      icon: '/static/icone-192.png?v=3',
+      icon: '/static/icone-192.png?v=4',
       badge: '/static/marque-notif.png',
       data: { url: data.url }
     })
