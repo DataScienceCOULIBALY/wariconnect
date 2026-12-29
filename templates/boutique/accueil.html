@@ -511,14 +511,6 @@ header {
   background: linear-gradient(135deg, #1a1a2e, #16213e);
 }
 .modal-body { padding: 22px 26px 28px; }
-.match-label {
-  text-align: center;
-  font-size: 0.87rem;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--vert);
-  margin-bottom: 8px;
-}
 .modal-name {
   font-family: 'Playfair Display', serif;
   font-size: 1.55rem;
@@ -540,21 +532,6 @@ header {
   border-left: 2px solid rgba(232,160,32,0.3);
   padding-left: 12px;
 }
-.modal-price-box {
-  background: rgba(232,160,32,0.1);
-  border: 1px solid rgba(232,160,32,0.25);
-  border-radius: 14px;
-  padding: 14px 18px;
-  margin-bottom: 18px;
-  text-align: center;
-}
-.modal-price-label {
-  font-size: 0.89rem;
-  color: var(--or);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.modal-price-val { font-size: 1.75rem; font-weight: 700; color: var(--or); }
 
 .payment-methods { display: flex; gap: 10px; margin-bottom: 22px; }
 .pm-badge {
@@ -700,7 +677,32 @@ header {
 .lien-aide { display: block; margin: 14px 0 4px; padding: 8px; text-align: center; font-size: 1rem; color: #25D366; }
 /* Petite étiquette posée sur la photo : ne prend aucune place dans le texte */
 .mention-photo { position: absolute; z-index: 2; top: 54px; right: 16px; padding: 3px 9px; border-radius: 50px; background: rgba(0,0,0,0.6); font-size: 0.78rem; color: rgba(255,255,255,0.92); pointer-events: none; }
-#modalImgZone { position: relative; }
+#modalContact .modal-body { padding: 16px 20px 22px; }
+.modal-tete { margin-bottom: 14px; padding-right: 40px; }
+.modal-tete .modal-name { margin: 0; font-size: 1.35rem; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
+#zonePrix { margin-top: 4px; font-size: 1rem; color: rgba(255,255,255,0.72); }
+#zonePrix strong { font-size: 1.2rem; color: var(--or); white-space: nowrap; }
+.modal-infos { margin-top: 10px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.1); }
+.modal-infos .modal-loc { margin: 12px 0; }
+#modalImgZone { position: relative; overflow: hidden; border-radius: 14px; }
+/* Téléphone couché : les deux cases côte à côte */
+@media (orientation: landscape) and (max-height: 500px) {
+  #modalContact { padding: 8px; }
+  #modalContact .modal { max-width: 700px; max-height: 96vh; }
+  #modalContact .modal-body { padding: 10px 18px 18px; }
+  .modal-tete { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; margin-bottom: 8px; }
+  #zonePrix { margin: 0; }
+  #zoneSaisie { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; column-gap: 16px; align-items: end; }
+  #zoneSaisie > :first-child, #msgErreurPaiement { grid-column: 1 / -1; }
+  #zoneOTP { grid-row: 2 / 4; }
+}
+/* Très petit téléphone : tout doit tenir sans défiler */
+@media (orientation: portrait) and (max-height: 620px) {
+  #modalContact { padding: 10px; }
+  #modalContact .modal { max-height: 96vh; }
+  #modalContact .modal-body { padding: 12px 16px 18px; }
+  .modal-tete { margin-bottom: 10px; }
+}
 #modalImgZone .mention-photo { top: auto; bottom: 10px; right: 10px; }
 
 /* ACCROCHE + TYPE DE RELATION */
@@ -969,17 +971,13 @@ header {
 <div class="modal-overlay" id="modalContact">
   <div class="modal">
     <button class="modal-close" onclick="fermerModal()">✕</button>
-    <div id="modalImgZone"></div>
     <div class="modal-body">
-      <div class="match-label">✨ Tu as aimé ce profil</div>
-      <div class="modal-name" id="modalNom"></div>
-      <div class="modal-loc"  id="modalLoc"></div>
-      <div class="modal-desc" id="modalDesc" style="display:none"></div>
-      <div id="zoneExemple" style="display:none;margin-bottom:16px;padding:14px;border:1px solid var(--or);border-radius:12px;font-size:1.05rem;line-height:1.45;text-align:center;">Ceci est un <strong>profil d'exemple</strong>, pas une vraie personne. Il n'y a rien à payer.</div>
-      <div class="modal-price-box" id="zonePrix">
-        <div class="modal-price-label">Frais d'accès</div>
-        <div class="modal-price-val" id="modalPrix"></div>
+      <!-- Le paiement d'abord : les deux cases doivent se voir sans défiler -->
+      <div class="modal-tete">
+        <div class="modal-name" id="modalNom"></div>
+        <div id="zonePrix">Frais d'accès : <strong id="modalPrix"></strong></div>
       </div>
+      <div id="zoneExemple" style="display:none;margin-bottom:16px;padding:14px;border:1px solid var(--or);border-radius:12px;font-size:1.05rem;line-height:1.45;text-align:center;">Ceci est un <strong>profil d'exemple</strong>, pas une vraie personne. Il n'y a rien à payer.</div>
 
       <!-- MODE API : saisie numéro + spinner (s'affiche quand OM_ACTIVE=true) -->
       <div id="zoneAPI" style="display:none">
@@ -1038,6 +1036,11 @@ header {
       </div>
 
       <a href="{{ aide_url }}" target="_blank" class="lien-aide">Un problème ? Écris-nous sur WhatsApp</a>
+      <div class="modal-infos">
+        <div id="modalImgZone"></div>
+        <div class="modal-loc"  id="modalLoc"></div>
+        <div class="modal-desc" id="modalDesc" style="display:none"></div>
+      </div>
       <button class="btn-continuer" onclick="fermerModal()">Continuer à parcourir →</button>
     </div>
   </div>
@@ -1389,6 +1392,7 @@ function showModal(p) {
   if (p.id) fetch(`/vue/${p.id}`, { method: 'POST' }).catch(() => {});
 
   document.getElementById('modalContact').classList.add('open');
+  document.querySelector('#modalContact .modal').scrollTop = 0;
   history.pushState({modal: 'contact'}, '');
 }
 
